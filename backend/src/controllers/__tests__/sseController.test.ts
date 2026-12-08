@@ -156,6 +156,30 @@ describe('SSE Controller', () => {
       expect(mockWrite).toHaveBeenCalledTimes(1); // only the CONNECTED event, no keepalive
     });
 
+    test('should retain and notify other connections when one closes', async () => {
+      const closeHandlers: Function[] = [];
+      mockOn.mockImplementation((event: string, handler: Function) => {
+        if (event === 'close') closeHandlers.push(handler);
+      });
+      mockReq.user = mockEmployer;
+      await handleSSEConnection(mockReq as Request, mockRes as Response);
+
+      const secondWrite = jest.fn();
+      const secondRes = {
+        ...mockRes,
+        write: secondWrite,
+      } as unknown as Response;
+      await handleSSEConnection(mockReq as Request, secondRes);
+
+      expect(activeConnections.get('employer123')?.size).toBe(2);
+      closeHandlers[0]();
+      expect(activeConnections.get('employer123')?.size).toBe(1);
+
+      const data = { type: 'NEW_APPLICATION' };
+      expect(notifyEmployer('employer123', data)).toBe(true);
+      expect(secondWrite).toHaveBeenLastCalledWith(`data: ${JSON.stringify(data)}\n\n`);
+    });
+
     test('should handle multiple employer connections', async () => {
       const employer1 = { ...mockEmployer, _id: 'emp1', toString: () => 'emp1' };
       const employer2 = { ...mockEmployer, _id: 'emp2', toString: () => 'emp2' };
@@ -218,6 +242,22 @@ describe('SSE Controller', () => {
       expect(mockRes.write).toHaveBeenCalledWith(
         `data: ${JSON.stringify(mockData)}\n\n`
       );
+    });
+
+    test('should send notification to every connection for an employer', async () => {
+      const employer = { _id: 'employer123', email: 'employer@company.com', role: 'Employer' } as any;
+      mockReq.user = employer;
+      await handleSSEConnection(mockReq as Request, mockRes as Response);
+
+      const secondWrite = jest.fn();
+      const secondRes = { ...mockRes, write: secondWrite } as unknown as Response;
+      await handleSSEConnection(mockReq as Request, secondRes);
+      mockWrite.mockClear();
+      secondWrite.mockClear();
+
+      expect(notifyEmployer('employer123', mockData)).toBe(true);
+      expect(mockWrite).toHaveBeenCalledWith(`data: ${JSON.stringify(mockData)}\n\n`);
+      expect(secondWrite).toHaveBeenCalledWith(`data: ${JSON.stringify(mockData)}\n\n`);
     });
 
     test('should handle send failure gracefully', async () => {
@@ -294,13 +334,11 @@ describe('SSE Controller', () => {
 
   describe('disconnectAll', () => {
     test('should clear all connections', () => {
-      const mockSendEvent1 = jest.fn();
-      const mockSendEvent2 = jest.fn();
-      const mockSendEvent3 = jest.fn();
+      const mockResponse = { write: jest.fn() } as unknown as Response;
 
-      activeConnections.set('emp1', mockSendEvent1);
-      activeConnections.set('emp2', mockSendEvent2);
-      activeConnections.set('emp3', mockSendEvent3);
+      activeConnections.set('emp1', new Set([mockResponse]));
+      activeConnections.set('emp2', new Set([mockResponse]));
+      activeConnections.set('emp3', new Set([mockResponse]));
 
       expect(activeConnections.size).toBe(3);
 

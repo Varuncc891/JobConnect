@@ -5,8 +5,12 @@ interface AuthRequest extends Request {
   user?: IUser;
 }
 
-// Active SSE connections: key = employerId, value = event sender function
-export const activeConnections = new Map<string, (data: any) => void>();
+// Active SSE connections grouped by employer ID.
+export const activeConnections = new Map<string, Set<Response>>();
+
+const sendEvent = (res: Response, data: any): void => {
+  res.write(`data: ${JSON.stringify(data)}\n\n`);
+};
 
 export const handleSSEConnection = async (req: AuthRequest, res: Response) => {
   try {
@@ -29,11 +33,7 @@ export const handleSSEConnection = async (req: AuthRequest, res: Response) => {
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.flushHeaders();
 
-    const sendEvent = (data: any) => {
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
-    };
-
-    sendEvent({
+    sendEvent(res, {
       type: 'CONNECTED',
       message: 'Connected to real-time updates',
       timestamp: new Date().toISOString(),
@@ -44,14 +44,17 @@ export const handleSSEConnection = async (req: AuthRequest, res: Response) => {
     }, 30000);
 
     const employerId = user._id.toString();
-    activeConnections.set(employerId, sendEvent);
+    const connections = activeConnections.get(employerId) || new Set<Response>();
+    connections.add(res);
+    activeConnections.set(employerId, connections);
 
-    console.log(`Employer connected: ${user.email} (${employerId}) | Active: ${activeConnections.size}`);
+    console.log(`Employer connected: ${user.email} (${employerId}) | Active: ${getActiveConnectionCount()}`);
 
     req.on('close', () => {
       clearInterval(keepAliveInterval);
-      activeConnections.delete(employerId);
-      console.log(`Employer disconnected: ${user.email} | Active: ${activeConnections.size}`);
+      connections.delete(res);
+      if (connections.size === 0) activeConnections.delete(employerId);
+      console.log(`Employer disconnected: ${user.email} | Active: ${getActiveConnectionCount()}`);
     });
   } catch (error) {
     console.error('SSE Connection Error:', error);
@@ -60,26 +63,31 @@ export const handleSSEConnection = async (req: AuthRequest, res: Response) => {
 };
 
 export const notifyEmployer = (employerId: string, data: any): boolean => {
-  const sendEvent = activeConnections.get(employerId);
+  const connections = activeConnections.get(employerId);
 
-  if (sendEvent) {
+  if (!connections?.size) return false;
+
+  let sent = false;
+  for (const res of connections) {
     try {
-      sendEvent(data);
-      return true;
+      sendEvent(res, data);
+      sent = true;
     } catch (error) {
       console.error(`Failed to send notification to ${employerId}:`, error);
-      return false;
+      connections.delete(res);
     }
   }
 
-  return false;
+  if (connections.size === 0) activeConnections.delete(employerId);
+  return sent;
 };
 
 export const notifyMultipleEmployers = (employerIds: string[], data: any): void => {
   employerIds.forEach((id) => notifyEmployer(id, data));
 };
 
-export const getActiveConnectionCount = (): number => activeConnections.size;
+export const getActiveConnectionCount = (): number =>
+  Array.from(activeConnections.values()).reduce((count, connections) => count + connections.size, 0);
 
 export const isEmployerOnline = (employerId: string): boolean => activeConnections.has(employerId);
 
