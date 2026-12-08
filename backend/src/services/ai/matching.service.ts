@@ -14,7 +14,7 @@ export interface RankedApplicant {
 export class JobEmbeddingNotReadyError extends Error {}
 export class JobForMatchingNotFoundError extends Error {}
 
-const cosineSimilarity = (left: number[], right: number[]): number => {
+export const cosineSimilarity = (left: number[], right: number[]): number => {
   if (left.length !== right.length || left.length === 0) return 0;
   let dot = 0;
   let leftMagnitude = 0;

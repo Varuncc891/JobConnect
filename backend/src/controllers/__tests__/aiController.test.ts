@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
-import { getRankedApplicants } from '../aiController';
+import { askAboutApplicants, getRankedApplicants } from '../aiController';
 import { Job } from '../../models/job.model';
 import { rankApplicants } from '../../services/ai/matching.service';
+import { prepareApplicantAnswer } from '../../services/ai/rag.service';
+import { chatStream } from '../../services/ai/llmClient';
 
 jest.mock('../../models/job.model', () => ({ Job: { findById: jest.fn() } }));
 jest.mock('../../services/ai/matching.service', () => ({
@@ -9,6 +11,8 @@ jest.mock('../../services/ai/matching.service', () => ({
   JobEmbeddingNotReadyError: class JobEmbeddingNotReadyError extends Error {},
   JobForMatchingNotFoundError: class JobForMatchingNotFoundError extends Error {},
 }));
+jest.mock('../../services/ai/rag.service', () => ({ prepareApplicantAnswer: jest.fn() }));
+jest.mock('../../services/ai/llmClient', () => ({ chatStream: jest.fn() }));
 
 describe('AI controller', () => {
   let req: any;
@@ -16,12 +20,16 @@ describe('AI controller', () => {
   let next: jest.Mock;
   const json = jest.fn();
   const status = jest.fn();
+  const setHeader = jest.fn();
+  const flushHeaders = jest.fn();
+  const write = jest.fn();
+  const end = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
     req = { params: { jobId: 'job1' }, user: { _id: 'employer1', role: 'Employer' } };
-    status.mockReturnValue({ json });
-    res = { status };
+    status.mockReturnValue({ json, setHeader, flushHeaders, write, end });
+    res = { status, setHeader, flushHeaders, write, end } as unknown as Partial<Response>;
     next = jest.fn();
   });
 
@@ -54,6 +62,41 @@ describe('AI controller', () => {
     (Job.findById as jest.Mock).mockResolvedValue(null);
     await getRankedApplicants(req as Request, res as Response, next as NextFunction);
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
+  });
+
+  test('streams tokens and sends cited sources after the final token', async () => {
+    (Job.findById as jest.Mock).mockResolvedValue({ postedBy: { toString: () => 'employer1' } });
+    (prepareApplicantAnswer as jest.Mock).mockResolvedValue({
+      messages: [{ role: 'system', content: 'system' }],
+      sources: [{ applicationId: 'app1', name: 'Alex', score: 0.9 }],
+    });
+    (chatStream as jest.Mock).mockImplementation(async function* () {
+      yield 'Hello';
+      yield ' there';
+    });
+    req.body = { question: 'Who knows React?' };
+
+    await askAboutApplicants(req as Request, res as Response, next as NextFunction);
+
+    expect(setHeader).toHaveBeenCalledWith('Content-Type', 'text/event-stream');
+    expect(write).toHaveBeenNthCalledWith(1, 'data: {"token":"Hello"}\n\n');
+    expect(write).toHaveBeenNthCalledWith(2, 'data: {"token":" there"}\n\n');
+    expect(write).toHaveBeenNthCalledWith(3, 'data: {"done":true,"sources":[{"applicationId":"app1","name":"Alex","score":0.9}]}\n\n');
+    expect(end).toHaveBeenCalled();
+  });
+
+  test('passes errors to normal error handling before stream headers are sent', async () => {
+    (Job.findById as jest.Mock).mockResolvedValue({ postedBy: { toString: () => 'employer1' } });
+    (prepareApplicantAnswer as jest.Mock).mockResolvedValue({ messages: [], sources: [] });
+    (chatStream as jest.Mock).mockImplementation(async function* () {
+      throw new Error('provider unavailable');
+    });
+    req.body = { question: 'Who knows React?' };
+
+    await askAboutApplicants(req as Request, res as Response, next as NextFunction);
+
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'provider unavailable' }));
+    expect(setHeader).not.toHaveBeenCalled();
   });
 });
 
