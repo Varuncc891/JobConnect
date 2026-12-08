@@ -12,8 +12,10 @@ import resumeRouter from "./routes/resumeRoutes";
 import sseRoutes from './routes/sseRoutes';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger.config';
+import { apiRateLimiter } from './middlewares/rateLimit.middleware';
 
 const app = express();
+app.set("trust proxy", 1);
 config({ path: "./config/config.env" });
 
 app.use(
@@ -25,6 +27,7 @@ app.use(
 );
 
 app.use(cookieParser());
+app.use('/api', apiRateLimiter);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
