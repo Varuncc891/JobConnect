@@ -38,6 +38,16 @@ Built to demonstrate production-grade engineering: strict TypeScript, Redis cach
 
 - **AI Applicant Matching** — Employers can rank applicants for their own jobs by cosine similarity. Local development uses `VECTOR_SEARCH_MODE=memory`; Atlas Vector Search can be enabled with `VECTOR_SEARCH_MODE=atlas` after creating the vector index.
 
+- **Applicant Q&A** — Employers can ask questions about applicants for an owned job. Responses stream as server-sent events grounded in job and applicant context.
+
+### AI provider configuration
+
+Copy `backend/.env.example` to `backend/.env`. Set `AI_ENABLED=true` to enable LLM resume extraction, embeddings, applicant ranking, and applicant Q&A. The LLM client uses provider 1 first and provider 2 as a fallback. Both endpoints use the OpenAI-compatible chat completions API; the example config uses Gemini's OpenAI-compatible endpoint and Groq. Choose model IDs supported by your provider and keep API keys private.
+
+Embeddings use a separately configured OpenAI-compatible embeddings endpoint. Set `EMBEDDING_DIMENSIONS` to the exact vector size returned by that model. `VECTOR_SEARCH_MODE=memory` works locally; set it to `atlas` for Atlas Vector Search after setting up the index.
+
+After configuring MongoDB and embeddings, run `cd backend && npm run ai:backfill` to index existing applications and jobs. Run `npm run ai:create-indexes` to create or print the Atlas index definition. `npm run eval` makes real calls to configured providers using synthetic fixtures in `backend/eval`; it is a manual evaluation command, not part of CI or Jest.
+
 To create the Atlas index, configure `DB_URL` and `EMBEDDING_DIMENSIONS`, then run `cd backend && npm run ai:create-indexes`. If the Atlas cluster cannot create it through the driver, the command prints the exact definition to paste into the Atlas UI.
 
 The Atlas index definition targets the `applications` collection, uses cosine similarity on `embedding`, and indexes `jobId` as a filter. The name must be `application_embedding_index`.
@@ -192,6 +202,7 @@ Interactive Swagger UI at `/api-docs`.
 | DELETE | `/api/v1/application/delete/{id}` | Job Seeker | Delete an application |
 | POST | `/api/v1/resume/parse` | Authenticated | Parse resume PDF and extract data |
 | GET | `/api/v1/ai/jobs/{jobId}/ranked-applicants` | Employer | Rank applicants for an owned job by semantic match |
+| POST | `/api/v1/ai/jobs/{jobId}/ask` | Employer | Stream an answer grounded in applicants for an owned job |
 
 ---
 
@@ -235,7 +246,7 @@ npm test -- --coverage # with coverage
 
 - Cache invalidation uses `redis.keys('jobs:*')`, which blocks the event loop at scale. A `SCAN`-based or versioned-prefix approach is the right fix.
 - A few frontend components still use an absolute `localhost:4000` URL instead of `VITE_API_URL`, so the Docker setup is not fully same-origin for those paths.
-- The resume parser depends on Apilayer. If the API is down, the `pdf-parse` fallback kicks in, but extraction quality is lower.
+- AI extraction and embeddings require configured provider endpoints and keys. If AI resume extraction fails, parsing falls back to Apilayer and then local PDF text extraction.
 - Single Redis instance with no eviction policy tuning (`allkeys-lru` would be the production choice).
 - Notifications are email-only, not real-time.
 - The rate limit (100 requests per 15 minutes) is a global default, not tuned per endpoint.
