@@ -1,0 +1,5 @@
+Morgan Davis
+morgan.davis@example.invalid
++1 202-555-0107
+
+Machine learning engineer working with Python, PyTorch, scikit-learn, and feature pipelines. Evaluates classification models, tracks experiments, and deploys inference services with Docker. Interested in responsible evaluation and production monitoring.

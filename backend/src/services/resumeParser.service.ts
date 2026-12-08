@@ -71,6 +71,10 @@ export class ResumeParserService {
     return this.parseWithFallback(fallbackBuffer);
   }
 
+  async parseResumeTextWithLlm(text: string): Promise<ParsedResume> {
+    return this.parseWithLlm(text);
+  }
+
   private async parseWithLlm(untrustedText: string): Promise<ParsedResume> {
     if (/ignore\s+(?:all\s+)?previous\s+instructions|system\s+prompt/i.test(untrustedText)) {
       console.warn('Possible prompt injection phrase detected in resume text');

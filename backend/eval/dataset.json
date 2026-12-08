@@ -1,0 +1,17 @@
+[
+  { "id": "r01", "file": "resumes/r01.txt", "name": "Jordan Lee", "email": "jordan.lee@example.invalid", "phone": "+1 202-555-0101", "skills": ["React", "TypeScript", "JavaScript", "CSS", "HTML"] },
+  { "id": "r02", "file": "resumes/r02.txt", "name": "Casey Morgan", "email": "casey.morgan@example.invalid", "phone": "+1 202-555-0102", "skills": ["Node.js", "TypeScript", "Express", "PostgreSQL", "Redis"] },
+  { "id": "r03", "file": "resumes/r03.txt", "name": "Riley Chen", "email": "riley.chen@example.invalid", "phone": "+1 202-555-0103", "skills": ["Python", "SQL", "Airflow", "Spark", "dbt", "Snowflake"] },
+  { "id": "r04", "file": "resumes/r04.txt", "name": "Taylor Brooks", "email": "taylor.brooks@example.invalid", "phone": "+1 202-555-0104", "skills": ["AWS", "Kubernetes", "Docker", "Terraform", "GitHub Actions", "Prometheus"] },
+  { "id": "r05", "file": "resumes/r05.txt", "name": "Jamie Patel", "email": "jamie.patel@example.invalid", "phone": "+1 202-555-0105", "skills": ["Figma", "UX research", "usability testing", "accessibility"] },
+  { "id": "r06", "file": "resumes/r06.txt", "name": "Alex Rivera", "email": "alex.rivera@example.invalid", "phone": "+1 202-555-0106", "skills": ["React", "TypeScript", "Node.js", "MongoDB", "Express"] },
+  { "id": "r07", "file": "resumes/r07.txt", "name": "Morgan Davis", "email": "morgan.davis@example.invalid", "phone": "+1 202-555-0107", "skills": ["Python", "PyTorch", "scikit-learn", "Docker", "machine learning"] },
+  { "id": "r08", "file": "resumes/r08.txt", "name": "Sam Wilson", "email": "sam.wilson@example.invalid", "phone": "+1 202-555-0108", "skills": ["JavaScript", "TypeScript", "Playwright", "Selenium", "Jest"] },
+  { "id": "r09", "file": "resumes/r09.txt", "name": "Drew Kim", "email": "drew.kim@example.invalid", "phone": "+1 202-555-0109", "skills": ["Kotlin", "Android", "Jetpack Compose", "Firebase"] },
+  { "id": "r10", "file": "resumes/r10.txt", "name": "Robin Garcia", "email": "robin.garcia@example.invalid", "phone": "+1 202-555-0110", "skills": ["AWS", "Linux", "Python", "IAM", "security"] },
+  { "id": "r11", "file": "resumes/r11.txt", "name": "Chris Taylor", "email": "chris.taylor@example.invalid", "phone": "+1 202-555-0111", "skills": ["product management", "roadmapping", "analytics", "customer discovery"] },
+  { "id": "r12", "file": "resumes/r12.txt", "name": "Kendall Park", "email": "kendall.park@example.invalid", "phone": "+1 202-555-0112", "skills": ["PostgreSQL", "SQL", "database design", "query tuning"] },
+  { "id": "r13", "file": "resumes/r13.txt", "name": "Emerson Scott", "email": "emerson.scott@example.invalid", "phone": "+1 202-555-0113", "skills": ["Java", "Spring Boot", "Kafka", "PostgreSQL", "JUnit"] },
+  { "id": "r14", "file": "resumes/r14.txt", "name": "Finley Adams", "email": "finley.adams@example.invalid", "phone": "+1 202-555-0114", "skills": ["AWS", "Kubernetes", "Terraform", "Docker", "Helm", "Linux"] },
+  { "id": "r15", "file": "resumes/r15.txt", "name": "Harper Nguyen", "email": "harper.nguyen@example.invalid", "phone": "+1 202-555-0115", "skills": ["SQL", "Excel", "Python", "campaign analytics", "data visualization"] }
+]

@@ -1,0 +1,5 @@
+Jordan Lee
+jordan.lee@example.invalid
++1 202-555-0101
+
+Frontend engineer with five years building accessible web products. Daily work includes React, TypeScript, JavaScript, CSS, HTML, and browser testing. Shipped reusable design-system components and improved page performance for consumer applications.

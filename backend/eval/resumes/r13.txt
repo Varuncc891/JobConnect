@@ -1,0 +1,5 @@
+Emerson Scott
+emerson.scott@example.invalid
++1 202-555-0113
+
+Java backend developer building Spring Boot services and REST APIs. Uses Kafka, PostgreSQL, JUnit, and containerized deployments. Maintains payment integrations and service contracts for high-volume business applications.

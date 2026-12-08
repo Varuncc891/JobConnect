@@ -1,0 +1,5 @@
+Riley Chen
+riley.chen@example.invalid
++1 202-555-0103
+
+Data engineer with experience building Python and SQL pipelines. Uses Airflow, Spark, dbt, and Snowflake to validate and transform product event data. Improved warehouse reliability and documented analytics datasets for business teams.

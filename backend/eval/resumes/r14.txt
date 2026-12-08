@@ -1,0 +1,5 @@
+Finley Adams
+finley.adams@example.invalid
++1 202-555-0114
+
+Cloud platform engineer automating AWS accounts and Kubernetes clusters. Uses Terraform, Docker, Helm, Linux, and GitHub Actions to deliver secure infrastructure. Improves reliability through observability, capacity planning, and incident response.

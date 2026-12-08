@@ -1,0 +1,5 @@
+Casey Morgan
+casey.morgan@example.invalid
++1 202-555-0102
+
+Backend engineer focused on Node.js and TypeScript services. Designed Express REST APIs, PostgreSQL data models, Redis caching, and background queues. Owns service monitoring and integration tests for a small SaaS platform.

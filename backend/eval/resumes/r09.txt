@@ -1,0 +1,5 @@
+Drew Kim
+drew.kim@example.invalid
++1 202-555-0109
+
+Android developer creating native Kotlin applications. Uses Jetpack Compose, Android Studio, REST APIs, and Firebase. Shipped offline-friendly features, accessibility fixes, and release automation for a consumer mobile app.

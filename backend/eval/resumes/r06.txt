@@ -1,0 +1,5 @@
+Alex Rivera
+alex.rivera@example.invalid
++1 202-555-0106
+
+Full stack developer building customer tools with React, TypeScript, Node.js, and MongoDB. Delivered responsive dashboards, Express APIs, and automated tests. Comfortable collaborating across product, design, and platform teams.

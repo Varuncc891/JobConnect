@@ -1,0 +1,5 @@
+Kendall Park
+kendall.park@example.invalid
++1 202-555-0112
+
+Database engineer focused on PostgreSQL performance and data reliability. Designs schemas, tunes SQL queries, manages backups, and reviews migrations. Collaborates with backend teams on indexing, access control, and database observability.

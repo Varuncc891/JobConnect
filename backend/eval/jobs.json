@@ -1,0 +1,34 @@
+[
+  {
+    "id": "frontend-engineer",
+    "title": "Frontend Engineer",
+    "category": "Software Engineering",
+    "city": "Remote",
+    "description": "Build accessible React and TypeScript web experiences with reusable components and strong browser testing.",
+    "relevance": { "r01": "relevant", "r02": "not relevant", "r03": "not relevant", "r04": "not relevant", "r05": "not relevant", "r06": "relevant", "r07": "not relevant", "r08": "relevant", "r09": "not relevant", "r10": "not relevant", "r11": "not relevant", "r12": "not relevant", "r13": "not relevant", "r14": "not relevant", "r15": "not relevant" }
+  },
+  {
+    "id": "backend-engineer",
+    "title": "Backend API Engineer",
+    "category": "Software Engineering",
+    "city": "Remote",
+    "description": "Design reliable Node.js or Java services, REST APIs, data models, and automated backend tests.",
+    "relevance": { "r01": "not relevant", "r02": "relevant", "r03": "not relevant", "r04": "not relevant", "r05": "not relevant", "r06": "relevant", "r07": "not relevant", "r08": "not relevant", "r09": "not relevant", "r10": "not relevant", "r11": "not relevant", "r12": "not relevant", "r13": "relevant", "r14": "not relevant", "r15": "not relevant" }
+  },
+  {
+    "id": "data-engineer",
+    "title": "Data Engineer",
+    "category": "Data Platform",
+    "city": "Remote",
+    "description": "Build dependable Python and SQL pipelines, warehouse models, and analytics data products.",
+    "relevance": { "r01": "not relevant", "r02": "not relevant", "r03": "relevant", "r04": "not relevant", "r05": "not relevant", "r06": "not relevant", "r07": "not relevant", "r08": "not relevant", "r09": "not relevant", "r10": "not relevant", "r11": "not relevant", "r12": "relevant", "r13": "not relevant", "r14": "not relevant", "r15": "relevant" }
+  },
+  {
+    "id": "devops-engineer",
+    "title": "DevOps Engineer",
+    "category": "Cloud Infrastructure",
+    "city": "Remote",
+    "description": "Automate AWS and Kubernetes infrastructure with Docker, Terraform, Linux operations, and CI/CD.",
+    "relevance": { "r01": "not relevant", "r02": "not relevant", "r03": "not relevant", "r04": "relevant", "r05": "not relevant", "r06": "not relevant", "r07": "not relevant", "r08": "not relevant", "r09": "not relevant", "r10": "relevant", "r11": "not relevant", "r12": "not relevant", "r13": "not relevant", "r14": "relevant", "r15": "not relevant" }
+  }
+]

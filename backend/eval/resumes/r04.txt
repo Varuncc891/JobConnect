@@ -1,0 +1,5 @@
+Taylor Brooks
+taylor.brooks@example.invalid
++1 202-555-0104
+
+DevOps engineer supporting AWS infrastructure and Kubernetes deployments. Builds Docker images, Terraform modules, GitHub Actions workflows, and Prometheus dashboards. Led incident reviews and improved deployment rollback procedures.

@@ -1,0 +1,5 @@
+Sam Wilson
+sam.wilson@example.invalid
++1 202-555-0108
+
+Quality engineer focused on test automation. Writes JavaScript and TypeScript tests with Playwright, Selenium, Jest, and API fixtures. Built continuous integration checks and partnered with developers to reproduce and prevent production defects.

@@ -1,0 +1,5 @@
+Robin Garcia
+robin.garcia@example.invalid
++1 202-555-0110
+
+Security engineer specializing in cloud security and Linux operations. Performs threat modeling, vulnerability triage, IAM reviews, and incident response. Works with AWS, Python automation, audit evidence, and secure software development practices.
