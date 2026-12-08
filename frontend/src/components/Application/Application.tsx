@@ -128,6 +128,7 @@ const Application = () => {
           <label htmlFor="resume-upload">
             <strong>📄 Upload Resume (PDF or Image)</strong>
             <p className="hint">We'll auto-fill your details using AI ✨</p>
+            <p className="hint">Demo uses free AI tiers; please upload sample/dummy resumes, not real personal data.</p>
           </label>
           <input id="resume-upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={handleFileChange} disabled={isParsing} />
           {uploadProgress > 0 && uploadProgress < 100 && (

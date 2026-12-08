@@ -8,6 +8,21 @@ import { useNavigate } from "react-router-dom";
 import { Job, Application } from "../../types";
 import { useSSE } from "../../hooks/useSSE";
 
+interface RankedApplicant {
+  applicationId: string;
+  name: string;
+  email: string;
+  skills: string[];
+  status: string;
+  matchScore: number;
+}
+
+interface ApplicantSource {
+  applicationId: string;
+  name: string;
+  score: number;
+}
+
 const MyJobs = () => {
   const [myJobs, setMyJobs] = useState<Job[]>([]);
   const [editingMode, setEditingMode] = useState<string | null>(null);
@@ -15,6 +30,14 @@ const MyJobs = () => {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [showApplications, setShowApplications] = useState(false);
   const [jobsWithNewApps, setJobsWithNewApps] = useState<Set<string>>(new Set());
+  const [rankedApplicants, setRankedApplicants] = useState<RankedApplicant[]>([]);
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [rankingError, setRankingError] = useState("");
+  const [askQuestion, setAskQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [answerSources, setAnswerSources] = useState<ApplicantSource[]>([]);
+  const [askLoading, setAskLoading] = useState(false);
+  const [askError, setAskError] = useState("");
 
   const { isAuthorized, user } = useContext(Context);
   const navigateTo = useNavigate();
@@ -68,13 +91,97 @@ const MyJobs = () => {
   const handleViewApplications = (jobId: string) => {
     setSelectedJobId(jobId);
     setShowApplications(true);
+    setRankedApplicants([]);
+    setRankingError("");
+    setAnswer("");
+    setAnswerSources([]);
     fetchApplicationsForJob(jobId);
+  };
+
+  const handleRankApplicants = async (jobId: string) => {
+    setSelectedJobId(jobId);
+    setShowApplications(true);
+    setApplications([]);
+    setRankedApplicants([]);
+    setRankingError("");
+    setRankingLoading(true);
+    try {
+      const { data } = await API.get(`/ai/jobs/${jobId}/ranked-applicants`);
+      setRankedApplicants(data.applicants);
+    } catch (error: any) {
+      const message = error.response?.data?.message || "Could not rank applicants";
+      setRankingError(message);
+      toast.error(message);
+    } finally {
+      setRankingLoading(false);
+    }
+  };
+
+  const handleAskApplicants = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedJobId) return;
+
+    setAnswer("");
+    setAnswerSources([]);
+    setAskError("");
+    setAskLoading(true);
+    try {
+      const apiBaseUrl = `${import.meta.env.VITE_API_URL}/api/v1`;
+      const response = await fetch(`${apiBaseUrl}/ai/jobs/${selectedJobId}/ask`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: askQuestion }),
+      });
+
+      if (response.status === 409) {
+        const data = await response.json();
+        throw new Error(data.message || "This job is not indexed yet. Applicants will appear after indexing.");
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Could not answer that question");
+      }
+      if (!response.body) throw new Error("Streaming is not available in this browser");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const consumeFrame = (frame: string) => {
+        const dataLine = frame.split(/\r?\n/).find((line) => line.startsWith("data:"));
+        if (!dataLine) return;
+        const event = JSON.parse(dataLine.slice(5).trim());
+        if (event.token) setAnswer((current) => current + event.token);
+        if (event.done) setAnswerSources(event.sources || []);
+        if (event.error) throw new Error(event.error);
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || "";
+        frames.forEach(consumeFrame);
+        if (done) break;
+      }
+      if (buffer.trim()) consumeFrame(buffer);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not answer that question";
+      setAskError(message);
+      toast.error(message);
+    } finally {
+      setAskLoading(false);
+    }
   };
 
   const handleBackToJobs = () => {
     setShowApplications(false);
     setSelectedJobId(null);
     setApplications([]);
+    setRankedApplicants([]);
+    setRankingError("");
+    setAnswer("");
+    setAnswerSources([]);
   };
 
   const handleUpdateApplicationStatus = async (applicationId: string, status: "Accepted" | "Rejected") => {
@@ -133,6 +240,34 @@ const MyJobs = () => {
             ← Back to Jobs
           </button>
           <h1 style={{ marginBottom: "1.5rem" }}>Applications for: {selectedJob?.title}</h1>
+          <section style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "0.5rem", padding: "1rem", marginBottom: "1.5rem" }}>
+            <button onClick={() => handleRankApplicants(selectedJobId)} disabled={rankingLoading} style={{ padding: "0.6rem 1rem", background: "#4f46e5", color: "white", border: 0, borderRadius: "0.375rem", cursor: "pointer" }}>
+              {rankingLoading ? "Ranking applicants…" : "Rank applicants by AI match"}
+            </button>
+            {rankingError && <p role="alert" style={{ color: "#b91c1c", marginTop: "0.75rem" }}>{rankingError}</p>}
+            {rankedApplicants.length > 0 && (
+              <div style={{ marginTop: "1rem", display: "grid", gap: "0.75rem" }}>
+                <h2 style={{ fontSize: "1.25rem" }}>AI ranked applicants</h2>
+                {rankedApplicants.map((applicant) => (
+                  <div key={applicant.applicationId} style={{ display: "flex", justifyContent: "space-between", gap: "1rem", background: "white", padding: "0.75rem", borderRadius: "0.375rem" }}>
+                    <div><strong>{applicant.name}</strong><p style={{ color: "#64748b", fontSize: "0.875rem" }}>{applicant.skills.join(", ") || "No parsed skills"}</p></div>
+                    <span style={{ alignSelf: "center", background: "#dcfce7", color: "#166534", borderRadius: "9999px", padding: "0.3rem 0.7rem", fontWeight: 600 }}>{applicant.matchScore}% match</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {rankedApplicants.length === 0 && !rankingLoading && !rankingError && <p style={{ marginTop: "0.75rem", color: "#64748b" }}>No indexed applicants are available for this job yet.</p>}
+            <form onSubmit={handleAskApplicants} style={{ marginTop: "1.25rem", display: "grid", gap: "0.75rem" }}>
+              <label htmlFor="applicant-question"><strong>Ask AI about applicants</strong></label>
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <input id="applicant-question" value={askQuestion} onChange={(event) => setAskQuestion(event.target.value)} minLength={3} maxLength={500} required placeholder="Which applicants have data engineering experience?" style={{ flex: 1, padding: "0.65rem", border: "1px solid #cbd5e1", borderRadius: "0.375rem" }} />
+                <button type="submit" disabled={askLoading} style={{ padding: "0.6rem 1rem", background: "#0f766e", color: "white", border: 0, borderRadius: "0.375rem", cursor: "pointer" }}>{askLoading ? "Thinking…" : "Ask"}</button>
+              </div>
+            </form>
+            {askError && <p role="alert" style={{ color: "#b91c1c", marginTop: "0.75rem" }}>{askError}</p>}
+            {answer && <div aria-live="polite" style={{ background: "white", padding: "1rem", borderRadius: "0.375rem", marginTop: "0.75rem", whiteSpace: "pre-wrap" }}>{answer}</div>}
+            {answerSources.length > 0 && <div style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}><strong>Sources:</strong> {answerSources.map((source) => `${source.name} (${Math.round(source.score * 100)}%)`).join(", ")}</div>}
+          </section>
           {applications.length === 0 ? (
             <div style={{ textAlign: "center", padding: "3rem", backgroundColor: "#f9fafb", borderRadius: "0.5rem" }}>
               <p style={{ color: "#6b7280" }}>No applications yet</p>
@@ -254,6 +389,9 @@ const MyJobs = () => {
                   </div>
                   <button onClick={() => handleViewApplications(element._id)} style={{ backgroundColor: "#3b82f6", color: "white", padding: "0.5rem 1rem", border: "none", borderRadius: "0.375rem", cursor: "pointer" }}>
                     View Applications {jobsWithNewApps.has(element._id) && "✨"}
+                  </button>
+                  <button onClick={() => handleRankApplicants(element._id)} style={{ backgroundColor: "#4f46e5", color: "white", padding: "0.5rem 1rem", border: "none", borderRadius: "0.375rem", cursor: "pointer" }}>
+                    Rank applicants by AI match
                   </button>
                   <button onClick={() => handleDeleteJob(element._id)} className="delete_btn">Delete</button>
                 </div>
