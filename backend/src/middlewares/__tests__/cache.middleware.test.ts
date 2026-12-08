@@ -5,8 +5,7 @@ import redis from '../../config/redis.config';
 jest.mock('../../config/redis.config', () => ({
   get: jest.fn(),
   setex: jest.fn().mockResolvedValue('OK'),
-  keys: jest.fn(),
-  del: jest.fn()
+  incr: jest.fn().mockResolvedValue(1),
 }));
 
 describe('Cache Middleware', () => {
@@ -39,6 +38,8 @@ describe('Cache Middleware', () => {
     jest.clearAllMocks();
     // Re-apply after clearAllMocks
     (redis.setex as jest.Mock).mockResolvedValue('OK');
+    (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '0' : null);
+    (redis.incr as jest.Mock).mockResolvedValue(1);
   });
 
   describe('cache middleware', () => {
@@ -62,7 +63,7 @@ describe('Cache Middleware', () => {
         jobs: [{ title: 'Job 1' }, { title: 'Job 2' }]
       };
 
-      (redis.get as jest.Mock).mockResolvedValue(JSON.stringify(cachedJobs));
+      (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '3' : JSON.stringify(cachedJobs));
 
       const middleware = cache(300);
       await middleware(
@@ -71,7 +72,8 @@ describe('Cache Middleware', () => {
         mockNext as NextFunction
       );
 
-      expect(redis.get).toHaveBeenCalledWith('jobs:/api/v1/job/getall?page=1&limit=10');
+      expect(redis.get).toHaveBeenNthCalledWith(1, 'jobs:version');
+      expect(redis.get).toHaveBeenNthCalledWith(2, 'jobs:v3:/api/v1/job/getall?page=1&limit=10');
       expect(mockSetHeader).toHaveBeenCalledWith('X-Cache', 'HIT');
       // Cache HIT: controller calls res.status(200).json(parsed)
       expect(mockStatus).toHaveBeenCalledWith(200);
@@ -80,7 +82,7 @@ describe('Cache Middleware', () => {
     });
 
     test('should set MISS header and override json method when no cache', async () => {
-      (redis.get as jest.Mock).mockResolvedValue(null);
+      (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '0' : null);
 
       const originalJson = mockRes.json;
       const middleware = cache(300);
@@ -98,7 +100,7 @@ describe('Cache Middleware', () => {
     });
 
     test('should cache successful responses', async () => {
-      (redis.get as jest.Mock).mockResolvedValue(null);
+      (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '0' : null);
       (redis.setex as jest.Mock).mockResolvedValue('OK');
 
       const middleware = cache(300);
@@ -113,14 +115,14 @@ describe('Cache Middleware', () => {
       mockRes.json(responseBody);
 
       expect(redis.setex).toHaveBeenCalledWith(
-        'jobs:/api/v1/job/getall?page=1&limit=10',
+        'jobs:v0:/api/v1/job/getall?page=1&limit=10',
         300,
         JSON.stringify(responseBody)
       );
     });
 
     test('should not cache error responses', async () => {
-      (redis.get as jest.Mock).mockResolvedValue(null);
+      (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '0' : null);
 
       const middleware = cache(300);
       await middleware(
@@ -137,7 +139,7 @@ describe('Cache Middleware', () => {
     });
 
     test('should use custom duration', async () => {
-      (redis.get as jest.Mock).mockResolvedValue(null);
+      (redis.get as jest.Mock).mockImplementation(async (key: string) => key === 'jobs:version' ? '0' : null);
       (redis.setex as jest.Mock).mockResolvedValue('OK');
 
       const middleware = cache(600);
@@ -190,46 +192,31 @@ describe('Cache Middleware', () => {
   });
 
   describe('clearJobListingsCache', () => {
-    test('should clear all job listing caches', async () => {
-      const mockKeys = ['jobs:page1', 'jobs:page2', 'jobs:filtered'];
-      (redis.keys as jest.Mock).mockResolvedValue(mockKeys);
-      (redis.del as jest.Mock).mockResolvedValue(3);
-
+    test('should increment the cache version to invalidate listing caches', async () => {
       await clearJobListingsCache();
 
-      expect(redis.keys).toHaveBeenCalledWith('jobs:*');
-      expect(redis.del).toHaveBeenCalledWith(mockKeys);
-    });
-
-    test('should not call del if no keys found', async () => {
-      (redis.keys as jest.Mock).mockResolvedValue([]);
-
-      await clearJobListingsCache();
-
-      expect(redis.keys).toHaveBeenCalledWith('jobs:*');
-      expect(redis.del).not.toHaveBeenCalled();
+      expect(redis.incr).toHaveBeenCalledWith('jobs:version');
     });
 
     test('should handle Redis errors gracefully', async () => {
-      (redis.keys as jest.Mock).mockRejectedValue(new Error('Redis error'));
+      (redis.incr as jest.Mock).mockRejectedValue(new Error('Redis error'));
 
       await expect(clearJobListingsCache()).resolves.not.toThrow();
     });
   });
 
   describe('clearSingleJobCache', () => {
-    test('should clear cache for specific job', async () => {
+    test('should increment the cache version for a job cache invalidation', async () => {
       const jobId = '507f1f77bcf86cd799439011';
-      (redis.del as jest.Mock).mockResolvedValue(1);
 
       await clearSingleJobCache(jobId);
 
-      expect(redis.del).toHaveBeenCalledWith(`job:${jobId}`);
+      expect(redis.incr).toHaveBeenCalledWith('jobs:version');
     });
 
     test('should handle Redis errors gracefully', async () => {
       const jobId = '507f1f77bcf86cd799439011';
-      (redis.del as jest.Mock).mockRejectedValue(new Error('Redis error'));
+      (redis.incr as jest.Mock).mockRejectedValue(new Error('Redis error'));
 
       await expect(clearSingleJobCache(jobId)).resolves.not.toThrow();
     });

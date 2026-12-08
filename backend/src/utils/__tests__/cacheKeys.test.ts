@@ -13,8 +13,8 @@ describe('Cache Keys Utility', () => {
         originalUrl: '/api/v1/job/getall?page=1&limit=10&city=Mumbai'
       } as Request;
       
-      const key = getJobListingsCacheKey(mockReq);
-      expect(key).toBe('jobs:/api/v1/job/getall?page=1&limit=10&city=Mumbai');
+      const key = getJobListingsCacheKey(mockReq, '4');
+      expect(key).toBe('jobs:v4:/api/v1/job/getall?page=1&limit=10&city=Mumbai');
     });
 
     test('should handle request with no query params', () => {
@@ -23,7 +23,7 @@ describe('Cache Keys Utility', () => {
       } as Request;
       
       const key = getJobListingsCacheKey(mockReq);
-      expect(key).toBe('jobs:/api/v1/job/getall');
+      expect(key).toBe('jobs:v0:/api/v1/job/getall');
     });
   });
 

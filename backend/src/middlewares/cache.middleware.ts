@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import redis from '../config/redis.config';
+import { getJobListingsCacheKey } from '../utils/cacheKeys';
 
 /** Cache middleware for GET requests. Duration is TTL in seconds (default: 300). */
 export const cache = (duration: number = 300) => {
@@ -8,9 +9,9 @@ export const cache = (duration: number = 300) => {
       return next();
     }
 
-    const key = `jobs:${req.originalUrl}`;
-
     try {
+      const version = (await redis.get('jobs:version')) || '0';
+      const key = getJobListingsCacheKey(req, version);
       const cachedData = await redis.get(key);
 
       if (cachedData) {
@@ -42,10 +43,7 @@ export const cache = (duration: number = 300) => {
 /** Clears all job listing caches. Call when jobs are created, updated, or deleted. */
 export const clearJobListingsCache = async (): Promise<void> => {
   try {
-    const keys = await redis.keys('jobs:*');
-    if (keys.length > 0) {
-      await redis.del(keys);
-    }
+    await redis.incr('jobs:version');
   } catch (error) {
     console.error('Failed to clear cache:', error);
   }
@@ -54,7 +52,8 @@ export const clearJobListingsCache = async (): Promise<void> => {
 /** Clears the cache for a specific job by ID. */
 export const clearSingleJobCache = async (jobId: string): Promise<void> => {
   try {
-    await redis.del(`job:${jobId}`);
+    void jobId;
+    await redis.incr('jobs:version');
   } catch (error) {
     console.error('Failed to clear single job cache:', error);
   }
