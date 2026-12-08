@@ -6,12 +6,16 @@ JobConnect is a full-stack job portal for job seekers and employers. Job seekers
 
 ![JobConnect home page](./assets/homepage.png)
 
+<!-- TODO: Add updated screenshots for job search, the employer dashboard, and AI applicant tools. -->
+<!-- Suggested files: assets/job-search.png, assets/employer-dashboard.png, assets/ai-applicants.png -->
+
 ## Features
 
 - Job search with category, city, salary, sorting, and pagination filters.
 - Employer job and applicant management, with ownership checks on updates and deletes.
-- PDF resume parsing with Gemini extraction and Apilayer/local fallbacks.
-- Semantic applicant ranking and streamed applicant Q&A for employers.
+- Gemini-powered resume parsing with Apilayer and local parser fallbacks.
+- Semantic applicant ranking with embeddings, plus streamed AI Q&A for employers.
+- Vector search using in-memory storage or MongoDB Atlas Vector Search.
 - Redis caching for job listings, with version-based invalidation and database fallback.
 - Email status notifications, server-sent event notifications, JWT cookie authentication, and API rate limits.
 - React, TypeScript, Express, MongoDB, Redis, Docker Compose, and Vite.
