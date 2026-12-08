@@ -1,275 +1,167 @@
-# JobConnect — AI-Powered Job Portal
+# JobConnect
 
-> A production-ready recruitment SaaS platform built with TypeScript, Redis, Docker, and AI resume parsing.  
-> 🤖 AI resume parsing · ⚡ Redis caching · 📧 Email notifications · 🐳 Dockerized
+JobConnect is a full-stack job portal for job seekers and employers. Job seekers can search and apply for jobs; employers can publish openings, review applicants, and use AI-assisted matching and applicant Q&A.
 
-🔗 **Live Demo:** https://job-connect-2.vercel.app  
-📖 **API Docs:** https://jc-backend-dxuw.onrender.com/api-docs
+[Live demo](https://job-connect-2.vercel.app) · [API documentation](https://jc-backend-dxuw.onrender.com/api-docs)
 
----
-
-![JobConnect UI](./assets/homepage.png)
-
----
-
-## What is JobConnect?
-
-JobConnect is a full-stack job portal where employers post jobs and job seekers apply. Upload your resume as a PDF and the platform automatically extracts your name, email, phone, and skills using AI, filling in your application form in under 3 seconds. When an employer accepts or rejects an application, the job seeker gets an automated email instantly.
-
-Built to demonstrate production-grade engineering: strict TypeScript, Redis caching, Docker, CI/CD, and OWASP-aligned security.
-
-## Highlights
-
-- ⚡ Redis cache-aside caching on job listings (5-minute TTL, invalidated on writes, graceful fallback to MongoDB)
-- 🤖 AI-powered resume parsing with automatic form filling in **< 3 seconds**
-- 🔐 Secure authentication with JWT (httpOnly cookies) and RBAC
-- 🐳 Dockerized stack with multi-stage builds and an Nginx reverse proxy for local Docker runs
-- 🚀 Production deployment on Render + Vercel with a GitHub Actions CI/CD pipeline
-
----
+![JobConnect home page](./assets/homepage.png)
 
 ## Features
 
-- **TypeScript** — Full backend + frontend migration, strict mode, typed models and components.
+- Job search with category, city, salary, sorting, and pagination filters.
+- Employer job and applicant management, with ownership checks on updates and deletes.
+- PDF resume parsing with Gemini extraction and Apilayer/local fallbacks.
+- Semantic applicant ranking and streamed applicant Q&A for employers.
+- Redis caching for job listings, with version-based invalidation and database fallback.
+- Email status notifications, server-sent event notifications, JWT cookie authentication, and API rate limits.
+- React, TypeScript, Express, MongoDB, Redis, Docker Compose, and Vite.
 
-- **Redis Caching** — Cache-aside pattern on `GET /job/getall`, URL-based keys, 5-minute TTL, invalidation on job create/update/delete, and automatic fallback to MongoDB if Redis is unavailable. `X-Cache: HIT/MISS` response headers make cache behavior easy to monitor.
+## Run locally
 
-- **AI Resume Parser** — PDF extraction tries the configured OpenAI-compatible LLM first, then Apilayer, then the local pdf-parse regex fallback. Images use Apilayer.
+### Requirements
 
-- **AI Applicant Matching** — Employers can rank applicants for their own jobs by cosine similarity. Local development uses `VECTOR_SEARCH_MODE=memory`; Atlas Vector Search can be enabled with `VECTOR_SEARCH_MODE=atlas` after creating the vector index.
+- Node.js 18 or newer and npm.
+- MongoDB and Redis running locally, or reachable database/cache services.
 
-- **Applicant Q&A** — Employers can ask questions about applicants for an owned job. Responses stream as server-sent events grounded in job and applicant context.
+### Configure the backend
 
-### AI provider configuration
+From the repository root, copy the example settings file:
 
-Copy `backend/.env.example` to `backend/.env`. Set `AI_ENABLED=true` to enable Gemini-powered resume extraction, embeddings, applicant ranking, and applicant Q&A. The same Gemini API key can be used for chat and embeddings. Choose a Gemini chat model available to your API key and keep the key private.
-
-Gemini also provides embeddings through its OpenAI-compatible endpoint. Set `EMBEDDING_DIMENSIONS` to the vector size configured for the selected embedding model. `VECTOR_SEARCH_MODE=memory` works locally; set it to `atlas` for Atlas Vector Search after setting up the index.
-
-After configuring MongoDB and embeddings, run `cd backend && npm run ai:backfill` to index existing applications and jobs. Run `npm run ai:create-indexes` to create or print the Atlas index definition. `npm run eval` makes real calls to configured providers using synthetic fixtures in `backend/eval`; it is a manual evaluation command, not part of CI or Jest.
-
-To create the Atlas index, configure `DB_URL` and `EMBEDDING_DIMENSIONS`, then run `cd backend && npm run ai:create-indexes`. If the Atlas cluster cannot create it through the driver, the command prints the exact definition to paste into the Atlas UI.
-
-The Atlas index definition targets the `applications` collection, uses cosine similarity on `embedding`, and indexes `jobId` as a filter. The name must be `application_embedding_index`.
-
-![Demo](./assets/resumeparser.png)
-
-- **Docker + Compose** — Multi-stage builds, Nginx reverse proxy, full stack runs with one command.
-
-- **RBAC** — Job Seeker / Employer / Admin roles, JWT middleware on every protected route.
-
-- **Zod Validation** — Schema validation on all POST/PUT endpoints before hitting the controller.
-
-- **Rate Limiting** — `express-rate-limit` on all `/api/` routes, 100 requests per 15 minutes per IP.
-
-- **Email Notifications** — Automated accept/reject emails via Nodemailer when employer updates application status. Email failures never fail the HTTP request.
-
-- **CI/CD** — GitHub Actions runs TypeScript compilation (`tsc --noEmit`) and Jest tests on every PR, and deploys on merge to main.
-
-- **Swagger / OpenAPI** — Auto-generated interactive API docs at `/api-docs`.
-
-- **Pagination + Filtering** — DB-level filtering by category, city, salary, with sorting. Active filters sync to the URL so filtered views are shareable.
-
-- **Deployment** — Render (backend) + Vercel (frontend), cross-domain cookie auth configured.
-
----
-
-## Tech Stack
-
-**Backend:** Node.js · Express · TypeScript · MongoDB (Mongoose) · Redis (ioredis) · Zod · JWT  
-**Frontend:** React · TypeScript · Vite · Tailwind CSS · Axios  
-**Services:** Apilayer (AI parser) · Nodemailer · Cloudinary  
-**DevOps:** Docker · Docker Compose · Nginx · GitHub Actions · Render · Vercel
-
----
-
-## Architecture
-
-### Production (Vercel + Render)
-
-The frontend talks directly to the backend API (cross-domain, cookie auth). There is no Nginx in the production path.
-
-```
-┌──────────────┐        ┌────────────────┐
-│  React +     │──────▶ │  Express +     │
-│  TypeScript  │  HTTPS │  TypeScript    │
-│  (Vercel)    │        │  (Render)      │
-└──────────────┘        └───────┬────────┘
-                                │
-                 ┌──────────────┼──────────────┐
-                 ▼              ▼              ▼
-            ┌─────────┐   ┌─────────┐   ┌───────────┐
-            │ MongoDB │   │  Redis  │   │Cloudinary │
-            │ (Atlas) │   │(managed)│   │           │
-            └─────────┘   └─────────┘   └───────────┘
+```powershell
+Copy-Item backend/.env.example backend/.env
 ```
 
-### Local Docker (docker-compose)
+Edit `backend/.env` and set at least `DB_URL` and a private `JWT_SECRET_KEY`. The example file contains placeholders for the other settings. For resume uploads and email notifications, also configure Cloudinary and email credentials.
 
-Nginx serves the frontend and reverse-proxies `/api/*` to the backend, so the browser only talks to one origin.
+### Configure the frontend
 
-```
-┌─────────┐      ┌──────────────────┐      ┌────────────────┐      ┌─────────┐
-│ Browser │────▶ │  Frontend        │────▶ │  Backend       │────▶ │  Redis  │
-│         │      │  Nginx  :3000    │ /api │  Express :4000 │      │ (7)     │
-└─────────┘      └──────────────────┘      └───────┬────────┘      └─────────┘
-                                                   │
-                                                   ▼
-                                     MongoDB (MONGO_URI) · Cloudinary
+Copy the frontend example file:
+
+```powershell
+Copy-Item frontend/.env.example frontend/.env
 ```
 
----
+### Start the app
 
-## Quick Start
-
-### Docker (Recommended)
-
-```bash
-git clone https://github.com/Varuncc891/JobConnect
-cd JobConnect
-cp backend/.env.example backend/.env
-# fill in your values
-docker-compose up
-```
-
-Compose starts Redis, the backend, and the frontend. MongoDB is not included in the compose file, so point `MONGO_URI` at MongoDB Atlas or a local instance.
-
-### Manual
-
-```bash
-# Terminal 1 — Backend
-cd backend && npm install && npm run dev
-
-# Terminal 2 — Frontend
-cd frontend && npm install && npm run dev
-```
-
-Requires MongoDB and Redis running locally.
-
----
-
-## Environment Variables
-
-`backend/.env`:
-
-```env
-MONGO_URI=your_mongodb_uri
-JWT_SECRET_KEY=your_jwt_secret
-JWT_EXPIRE=7d
-COOKIE_EXPIRE=7
-REDIS_URL=redis://localhost:6379
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-APILAYER_API_KEY=your_apilayer_key
-EMAIL_USER=your_gmail@gmail.com
-EMAIL_PASS=your_gmail_app_password
-FRONTEND_URL=http://localhost:3000
-PORT=4000
-```
-
-`frontend/.env`:
-
-```env
-VITE_API_URL=http://localhost:4000
-```
-
----
-
-## API Docs
-
-Interactive Swagger UI at `/api-docs`.
-
-![JobConnect UI](./assets/apilist.png)
-![JobConnect UI](./assets/result2.png)
-
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/api/v1/user/register` | Public | Register a new user |
-| POST | `/api/v1/user/login` | Public | Login and receive auth cookie |
-| GET | `/api/v1/user/logout` | Authenticated | Logout and clear auth cookie |
-| POST | `/api/v1/job/post` | Employer | Post a new job |
-| GET | `/api/v1/job/getall` | Public | Get all jobs with pagination and filtering |
-| GET | `/api/v1/job/getmyjobs` | Employer | Get jobs posted by logged-in employer |
-| GET | `/api/v1/job/{id}` | Public | Get a single job by ID |
-| PUT | `/api/v1/job/update/{id}` | Employer | Update a job |
-| DELETE | `/api/v1/job/delete/{id}` | Employer | Delete a job |
-| POST | `/api/v1/application/post` | Job Seeker | Apply for a job |
-| GET | `/api/v1/application/employer/getall` | Employer | Get all received applications |
-| GET | `/api/v1/application/jobseeker/getall` | Job Seeker | Get all submitted applications |
-| PUT | `/api/v1/application/status/{id}` | Employer | Accept or reject an application |
-| DELETE | `/api/v1/application/delete/{id}` | Job Seeker | Delete an application |
-| POST | `/api/v1/resume/parse` | Authenticated | Parse resume PDF and extract data |
-| GET | `/api/v1/ai/jobs/{jobId}/ranked-applicants` | Employer | Rank applicants for an owned job by semantic match |
-| POST | `/api/v1/ai/jobs/{jobId}/ask` | Employer | Stream an answer grounded in applicants for an owned job |
-
----
-
-## Testing
+In one terminal:
 
 ```bash
 cd backend
-npm test               # run all tests
-npm test -- --coverage # with coverage
+npm ci
+npm run dev
 ```
 
-20+ tests covering Zod schemas, utility functions, and middleware. CI runs them on every pull request.
+In another terminal:
 
----
-
-## Security
-
-**Authentication** — JWTs stored in `httpOnly` cookies, inaccessible to JavaScript. Passwords hashed with bcrypt (10 rounds), never stored in plaintext.
-
-**Authorization** — RBAC middleware on every protected route. Wrong role returns 403.
-
-**Input Validation** — Zod schemas on all POST/PUT endpoints. Rejects malformed input before it reaches the database.
-
-**Rate Limiting** — `express-rate-limit` configured on all `/api/` routes. 100 requests per 15 minutes per IP.
-
-**CORS** — Explicit `origin: process.env.FRONTEND_URL`, no wildcard.
-
-**Secrets** — All credentials in environment variables, never in source code. `.env` is in `.gitignore`.
-
-| OWASP Risk | Mitigation |
-|------------|------------|
-| A01 Broken Access Control | RBAC middleware on all protected routes |
-| A02 Cryptographic Failures | bcrypt, HTTPS in production |
-| A03 Injection | Zod validation, Mongoose parameterized queries |
-| A05 Security Misconfiguration | CORS whitelist, secrets in env vars |
-| A07 Auth Failures | httpOnly cookies, JWT expiry (7d), bcrypt |
-
----
-
-## Known Limitations
-
-- Cache invalidation uses `redis.keys('jobs:*')`, which blocks the event loop at scale. A `SCAN`-based or versioned-prefix approach is the right fix.
-- A few frontend components still use an absolute `localhost:4000` URL instead of `VITE_API_URL`, so the Docker setup is not fully same-origin for those paths.
-- AI extraction and embeddings require configured provider endpoints and keys. If AI resume extraction fails, parsing falls back to Apilayer and then local PDF text extraction.
-- Single Redis instance with no eviction policy tuning (`allkeys-lru` would be the production choice).
-- Notifications are email-only, not real-time.
-- The rate limit (100 requests per 15 minutes) is a global default, not tuned per endpoint.
-
----
-
-## Project Structure
-
+```bash
+cd frontend
+npm ci
+npm run dev
 ```
-JobConnect/
-├── backend/src/
-│   ├── config/        # DB, Redis, Swagger
-│   ├── controllers/   # Route handlers
-│   ├── middleware/    # Auth, RBAC, cache, validate, rateLimit
-│   ├── models/        # Mongoose + TypeScript interfaces
-│   ├── routes/        # Express routers + Swagger JSDoc
-│   ├── services/      # AI parser, email
-│   ├── utils/         # AppError, catchAsync, sendToken
-│   └── validators/    # Zod schemas
-├── frontend/src/
-│   ├── components/
-│   ├── hooks/
-│   └── utils/         # Axios API instance
-├── .github/workflows/ # CI/CD
-└── docker-compose.yml
+
+Open the Vite URL shown in the frontend terminal. The backend API is at `http://localhost:4000`; Swagger UI is at `http://localhost:4000/api-docs`.
+
+## Docker Compose
+
+Docker Compose starts the backend, frontend, and Redis. MongoDB is not included, so set `DB_URL` in `backend/.env` to an Atlas connection string or a MongoDB host reachable from the backend container. For MongoDB running on the same computer, use `mongodb://host.docker.internal:27017/Job_Portal`. Compose sets the frontend's local build-time API URL to `http://localhost:4000`.
+
+Create `backend/.env` from its example, then run:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:3000`.
+
+## Gemini AI features
+
+AI features are off by default. To enable resume extraction, embeddings, applicant ranking, and applicant Q&A, set these values in `backend/.env`:
+
+```env
+AI_ENABLED=true
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+LLM_API_KEY=your-gemini-api-key
+LLM_MODEL=your-gemini-chat-model-id
+EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+EMBEDDING_API_KEY=your-gemini-api-key
+EMBEDDING_MODEL=gemini-embedding-2
+EMBEDDING_DIMENSIONS=768
+VECTOR_SEARCH_MODE=memory
+```
+
+Use a chat model available to your Google AI Studio account. The same Gemini key is used for chat and embeddings. Keep the key private in `backend/.env`; never commit that file. `backend/.env.example` is the shareable template.
+
+`VECTOR_SEARCH_MODE=memory` is convenient for local development. It keeps vectors in process memory. For persistent vector search, configure MongoDB Atlas and set `VECTOR_SEARCH_MODE=atlas`. Create the index with:
+
+```bash
+cd backend
+npm run ai:create-indexes
+```
+
+The Atlas index is named `application_embedding_index`, uses cosine similarity on `embedding`, and filters on `jobId`. To generate embeddings for existing jobs and applications, run `npm run ai:backfill` from the backend directory.
+
+The optional evaluation command calls the configured Gemini APIs using synthetic fixtures in `backend/eval`; it is not part of Jest or CI:
+
+```bash
+cd backend
+npm run eval
+```
+
+## API overview
+
+The full API reference is available at `/api-docs` when the backend is running.
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/user/register` | Public | Register an account |
+| `POST` | `/api/v1/user/login` | Public | Sign in and receive an auth cookie |
+| `GET` | `/api/v1/job/getall` | Public | Search and filter jobs |
+| `POST` | `/api/v1/job/post` | Employer | Publish a job |
+| `GET` | `/api/v1/job/getmyjobs` | Employer | List your jobs |
+| `POST` | `/api/v1/application/post` | Job seeker | Apply for a job |
+| `GET` | `/api/v1/application/employer/getall` | Employer | Review received applications |
+| `GET` | `/api/v1/ai/jobs/{jobId}/ranked-applicants` | Employer | Rank applicants for an owned job |
+| `POST` | `/api/v1/ai/jobs/{jobId}/ask` | Employer | Stream an answer about applicants |
+| `POST` | `/api/v1/resume/parse` | Authenticated | Parse an uploaded resume |
+
+![API endpoints](./assets/apilist.png)
+
+## Tests and type checks
+
+```bash
+cd backend
+npm test -- --runInBand --forceExit
+npx tsc --noEmit
+
+cd ../frontend
+npx tsc --noEmit
+```
+
+Tests mock external HTTP services. Running Jest does not call Gemini, Cloudinary, Apilayer, or email providers.
+
+## Deployment notes
+
+- Set backend variables in the hosting provider’s environment settings; do not upload `.env` files.
+- Set `DB_URL`, `REDIS_URL`, `JWT_SECRET_KEY`, `FRONTEND_URL`, and service credentials in the backend environment.
+- Set `VITE_API_URL` to the deployed backend URL in the frontend build environment.
+- Configure Gemini variables on the backend only when AI features are enabled.
+
+## Known limitations
+
+- Memory vector search is temporary and resets when the backend restarts; Atlas Vector Search is needed for persistent search.
+- AI features require a valid Gemini API key and available model IDs.
+- MongoDB is managed separately from the Docker Compose services.
+
+## Project layout
+
+```text
+backend/
+  src/controllers/   Express request handlers
+  src/models/        MongoDB models
+  src/routes/        API routes
+  src/services/      Resume parsing, AI, indexing, matching, and email
+  src/scripts/       Backfill, Atlas index, and evaluation commands
+frontend/src/        React application
+assets/              README screenshots
+docker-compose.yml   Local backend, frontend, and Redis services
 ```

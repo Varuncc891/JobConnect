@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import dotenv from 'dotenv';
 import { ResumeParserService } from '../services/resumeParser.service';
 import { embed } from '../services/ai/embeddings';
 import { cosineSimilarity } from '../services/ai/matching.service';
@@ -41,6 +42,8 @@ const skillMetrics = (predicted: string[], expected: string[]) => {
 const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
 
 const percent = (value: number): string => `${(value * 100).toFixed(1)}%`;
+
+dotenv.config();
 
 const main = async (): Promise<void> => {
   if (process.env.AI_ENABLED?.toLowerCase() !== 'true') {
