@@ -34,7 +34,13 @@ Built to demonstrate production-grade engineering: strict TypeScript, Redis cach
 
 - **Redis Caching** — Cache-aside pattern on `GET /job/getall`, URL-based keys, 5-minute TTL, invalidation on job create/update/delete, and automatic fallback to MongoDB if Redis is unavailable. `X-Cache: HIT/MISS` response headers make cache behavior easy to monitor.
 
-- **AI Resume Parser** — Upload PDF → Apilayer API extracts name, email, phone, skills → fallback to pdf-parse if the API fails.
+- **AI Resume Parser** — PDF extraction tries the configured OpenAI-compatible LLM first, then Apilayer, then the local pdf-parse regex fallback. Images use Apilayer.
+
+- **AI Applicant Matching** — Employers can rank applicants for their own jobs by cosine similarity. Local development uses `VECTOR_SEARCH_MODE=memory`; Atlas Vector Search can be enabled with `VECTOR_SEARCH_MODE=atlas` after creating the vector index.
+
+To create the Atlas index, configure `DB_URL` and `EMBEDDING_DIMENSIONS`, then run `cd backend && npm run ai:create-indexes`. If the Atlas cluster cannot create it through the driver, the command prints the exact definition to paste into the Atlas UI.
+
+The Atlas index definition targets the `applications` collection, uses cosine similarity on `embedding`, and indexes `jobId` as a filter. The name must be `application_embedding_index`.
 
 ![Demo](./assets/resumeparser.png)
 
@@ -185,6 +191,7 @@ Interactive Swagger UI at `/api-docs`.
 | PUT | `/api/v1/application/status/{id}` | Employer | Accept or reject an application |
 | DELETE | `/api/v1/application/delete/{id}` | Job Seeker | Delete an application |
 | POST | `/api/v1/resume/parse` | Authenticated | Parse resume PDF and extract data |
+| GET | `/api/v1/ai/jobs/{jobId}/ranked-applicants` | Employer | Rank applicants for an owned job by semantic match |
 
 ---
 

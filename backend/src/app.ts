@@ -12,7 +12,8 @@ import resumeRouter from "./routes/resumeRoutes";
 import sseRoutes from './routes/sseRoutes';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger.config';
-import { apiRateLimiter } from './middlewares/rateLimit.middleware';
+import { apiRateLimiter, aiRateLimiter } from './middlewares/rateLimit.middleware';
+import aiRouter from './routes/aiRoutes';
 
 const app = express();
 app.set("trust proxy", 1);
@@ -28,6 +29,7 @@ app.use(
 
 app.use(cookieParser());
 app.use('/api', apiRateLimiter);
+app.use('/api/v1/ai', aiRateLimiter);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -49,6 +51,7 @@ app.use("/api/v1/job", jobRouter);
 app.use("/api/v1/application", applicationRouter);
 app.use("/api/v1/resume", resumeRouter);
 app.use('/api/v1', sseRoutes);
+app.use('/api/v1/ai', aiRouter);
 
 dbConnection();
 
