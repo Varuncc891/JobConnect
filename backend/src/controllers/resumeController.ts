@@ -34,7 +34,8 @@ export const parseResume = catchAsyncErrors(
       const parsedData = await parserService.parseResume(
         Buffer.from(fileBuffer),
         Buffer.from(fileBuffer),
-        resumeFile.name
+        resumeFile.name,
+        resumeFile.mimetype,
       );
 
       let cloudinaryResponse = null;
