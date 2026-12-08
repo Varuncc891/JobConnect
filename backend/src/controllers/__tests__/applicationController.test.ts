@@ -427,6 +427,21 @@ describe('Application Controller', () => {
       expect(mockNext).toHaveBeenCalledWith(expect.any(ErrorHandler));
     });
 
+    test('should return 403 if job seeker does not own application', async () => {
+      mockReq.user = { role: 'Job Seeker', _id: 'seeker123' };
+      mockReq.params = { id: 'app123' };
+      const deleteOne = jest.fn();
+      (Application.findById as jest.Mock).mockResolvedValue({
+        applicantID: { user: 'otherSeeker' },
+        deleteOne,
+      });
+
+      await jobseekerDeleteApplication(mockReq as Request, mockRes as Response, mockNext as NextFunction);
+
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+      expect(deleteOne).not.toHaveBeenCalled();
+    });
+
     test.skip('should delete application successfully', async () => {
       mockReq.user = { role: 'Job Seeker' };
       mockReq.params = { id: 'app123' };
