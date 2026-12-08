@@ -19,31 +19,22 @@ interface LlmProvider {
 
 const TIMEOUT_MS = 20_000;
 
-const isEnabled = (): boolean => process.env.AI_ENABLED?.toLowerCase() === 'true';
+const getProvider = (): LlmProvider => {
+  if (process.env.AI_ENABLED?.toLowerCase() !== 'true') {
+    throw new Error('AI is disabled. Set AI_ENABLED=true to enable AI features.');
+  }
 
-const getProviders = (): LlmProvider[] => {
-  const providers = [1, 2].map((index) => ({
-    baseUrl: process.env[`LLM_BASE_URL_${index}`]?.replace(/\/$/, ''),
-    apiKey: process.env[`LLM_API_KEY_${index}`],
-    model: process.env[`LLM_MODEL_${index}`],
-  }));
+  const provider = {
+    baseUrl: process.env.LLM_BASE_URL?.replace(/\/$/, ''),
+    apiKey: process.env.LLM_API_KEY,
+    model: process.env.LLM_MODEL,
+  };
 
-  return providers.filter(
-    (provider): provider is LlmProvider => Boolean(provider.baseUrl && provider.apiKey && provider.model),
-  );
-};
+  if (!provider.baseUrl || !provider.apiKey || !provider.model) {
+    throw new Error('Gemini is not configured. Set LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL.');
+  }
 
-const getConfiguredProviders = (): LlmProvider[] => {
-  if (!isEnabled()) throw new Error('AI is disabled. Set AI_ENABLED=true to enable AI features.');
-  const providers = getProviders();
-  if (providers.length === 0) throw new Error('No LLM provider is configured. Set an LLM base URL, API key, and model.');
-  return providers;
-};
-
-const isRetryableProviderError = (error: unknown): boolean => {
-  if (!axios.isAxiosError(error)) return false;
-  const status = error.response?.status;
-  return status === undefined || status === 429 || status >= 500;
+  return provider as LlmProvider;
 };
 
 const requestChat = async (
@@ -71,22 +62,10 @@ const requestChat = async (
 };
 
 export const chat = async (messages: ChatMessage[], options: ChatOptions = {}): Promise<string> => {
-  const providers = getConfiguredProviders();
-  let lastError: unknown;
-
-  for (const [index, provider] of providers.entries()) {
-    try {
-      const response = await requestChat(provider, messages, options);
-      const content = response.data?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string') throw new Error('LLM provider returned no message content.');
-      return content;
-    } catch (error) {
-      lastError = error;
-      if (index === providers.length - 1 || !isRetryableProviderError(error)) throw error;
-    }
-  }
-
-  throw lastError instanceof Error ? lastError : new Error('All LLM providers failed.');
+  const response = await requestChat(getProvider(), messages, options);
+  const content = response.data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') throw new Error('Gemini returned no message content.');
+  return content;
 };
 
 const parseSseLine = (line: string): string | undefined => {
@@ -100,39 +79,21 @@ const parseSseLine = (line: string): string | undefined => {
 };
 
 export async function* chatStream(messages: ChatMessage[]): AsyncGenerator<string> {
-  const providers = getConfiguredProviders();
-  let lastError: unknown;
+  const response = await requestChat(getProvider(), messages, {}, true);
+  const decoder = new StringDecoder('utf8');
+  let pending = '';
 
-  for (const [index, provider] of providers.entries()) {
-    let emittedToken = false;
-    try {
-      const response = await requestChat(provider, messages, {}, true);
-      const decoder = new StringDecoder('utf8');
-      let pending = '';
-
-      for await (const chunk of response.data as AsyncIterable<Buffer | string>) {
-        pending += typeof chunk === 'string' ? chunk : decoder.write(chunk);
-        const lines = pending.split(/\r?\n/);
-        pending = lines.pop() || '';
-        for (const line of lines) {
-          const token = parseSseLine(line);
-          if (token !== undefined) {
-            emittedToken = true;
-            yield token;
-          }
-        }
-      }
-
-      pending += decoder.end();
-      const finalToken = parseSseLine(pending);
-      if (finalToken !== undefined) yield finalToken;
-      return;
-    } catch (error) {
-      lastError = error;
-      if (emittedToken || index === providers.length - 1 || !isRetryableProviderError(error)) throw error;
+  for await (const chunk of response.data as AsyncIterable<Buffer | string>) {
+    pending += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    const lines = pending.split(/\r?\n/);
+    pending = lines.pop() || '';
+    for (const line of lines) {
+      const token = parseSseLine(line);
+      if (token !== undefined) yield token;
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('All LLM providers failed.');
+  pending += decoder.end();
+  const finalToken = parseSseLine(pending);
+  if (finalToken !== undefined) yield finalToken;
 }
-

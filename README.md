@@ -42,9 +42,9 @@ Built to demonstrate production-grade engineering: strict TypeScript, Redis cach
 
 ### AI provider configuration
 
-Copy `backend/.env.example` to `backend/.env`. Set `AI_ENABLED=true` to enable LLM resume extraction, embeddings, applicant ranking, and applicant Q&A. The LLM client uses provider 1 first and provider 2 as a fallback. Both endpoints use the OpenAI-compatible chat completions API; the example config uses Gemini's OpenAI-compatible endpoint and Groq. Choose model IDs supported by your provider and keep API keys private.
+Copy `backend/.env.example` to `backend/.env`. Set `AI_ENABLED=true` to enable Gemini-powered resume extraction, embeddings, applicant ranking, and applicant Q&A. The same Gemini API key can be used for chat and embeddings. Choose a Gemini chat model available to your API key and keep the key private.
 
-Embeddings use a separately configured OpenAI-compatible embeddings endpoint. Set `EMBEDDING_DIMENSIONS` to the exact vector size returned by that model. `VECTOR_SEARCH_MODE=memory` works locally; set it to `atlas` for Atlas Vector Search after setting up the index.
+Gemini also provides embeddings through its OpenAI-compatible endpoint. Set `EMBEDDING_DIMENSIONS` to the vector size configured for the selected embedding model. `VECTOR_SEARCH_MODE=memory` works locally; set it to `atlas` for Atlas Vector Search after setting up the index.
 
 After configuring MongoDB and embeddings, run `cd backend && npm run ai:backfill` to index existing applications and jobs. Run `npm run ai:create-indexes` to create or print the Atlas index definition. `npm run eval` makes real calls to configured providers using synthetic fixtures in `backend/eval`; it is a manual evaluation command, not part of CI or Jest.
 
