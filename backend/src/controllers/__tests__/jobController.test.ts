@@ -107,14 +107,18 @@ describe('Job Controller', () => {
 
       expect(Job.find).toHaveBeenCalledWith({
         expired: false,
-        $or: expect.arrayContaining([
-          { fixedSalary: { $gte: 50000 } },
-          { salaryFrom: { $gte: 50000 } },
-          { salaryTo: { $gte: 50000 } },
-          { fixedSalary: { $lte: 100000 } },
-          { salaryFrom: { $lte: 100000 } },
-          { salaryTo: { $lte: 100000 } }
-        ])
+        $and: [
+          { $or: [
+            { fixedSalary: { $gte: 50000 } },
+            { salaryFrom: { $gte: 50000 } },
+            { salaryTo: { $gte: 50000 } },
+          ] },
+          { $or: [
+            { fixedSalary: { $lte: 100000 } },
+            { salaryFrom: { $lte: 100000 } },
+            { salaryTo: { $lte: 100000 } },
+          ] },
+        ],
       });
     });
 

@@ -27,18 +27,26 @@ export const getAllJobs = catchAsyncErrors(
       const salaryConditions: any[] = [];
 
       if (minSalary) {
-        salaryConditions.push({ fixedSalary: { $gte: minSalary } });
-        salaryConditions.push({ salaryFrom: { $gte: minSalary } });
-        salaryConditions.push({ salaryTo: { $gte: minSalary } });
+        salaryConditions.push({
+          $or: [
+            { fixedSalary: { $gte: minSalary } },
+            { salaryFrom: { $gte: minSalary } },
+            { salaryTo: { $gte: minSalary } },
+          ],
+        });
       }
       if (maxSalary) {
-        salaryConditions.push({ fixedSalary: { $lte: maxSalary } });
-        salaryConditions.push({ salaryFrom: { $lte: maxSalary } });
-        salaryConditions.push({ salaryTo: { $lte: maxSalary } });
+        salaryConditions.push({
+          $or: [
+            { fixedSalary: { $lte: maxSalary } },
+            { salaryFrom: { $lte: maxSalary } },
+            { salaryTo: { $lte: maxSalary } },
+          ],
+        });
       }
 
       if (salaryConditions.length > 0) {
-        filter.$or = salaryConditions;
+        filter.$and = salaryConditions;
       }
     }
 
