@@ -3,6 +3,7 @@ import { catchAsyncErrors } from "../middlewares/catchAsyncError";
 import { Job } from "../models/job.model";
 import ErrorHandler from "../middlewares/error";
 import { clearJobListingsCache, clearSingleJobCache } from '../middlewares/cache.middleware';
+import { indexJobEmbedding } from '../services/ai/indexing.service';
 
 export const getAllJobs = catchAsyncErrors(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -136,6 +137,13 @@ export const postJob = catchAsyncErrors(
       message: "Job Posted Successfully!",
       job,
     });
+
+    void indexJobEmbedding(job._id.toString(), {
+      title: job.title,
+      category: job.category,
+      city: job.city,
+      description: job.description,
+    }).catch((error) => console.error('AI job indexing failed:', error));
   }
 );
 
@@ -175,6 +183,11 @@ export const updateJob = catchAsyncErrors(
       return next(new ErrorHandler("You are not authorized to update this job.", 403));
     }
 
+    const embeddingFields = ['title', 'description', 'category', 'city'] as const;
+    const shouldReindex = embeddingFields.some((field) =>
+      req.body[field] !== undefined && req.body[field] !== job?.[field],
+    );
+
     job = await Job.findByIdAndUpdate(id, req.body, {
       new: true,
       runValidators: true,
@@ -187,6 +200,15 @@ export const updateJob = catchAsyncErrors(
       success: true,
       message: "Job Updated!",
     });
+
+    if (job && shouldReindex) {
+      void indexJobEmbedding(job._id.toString(), {
+        title: job.title,
+        category: job.category,
+        city: job.city,
+        description: job.description,
+      }).catch((error) => console.error('AI job indexing failed:', error));
+    }
   }
 );
 

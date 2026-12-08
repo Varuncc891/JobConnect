@@ -13,6 +13,7 @@ export interface IJob extends Document {
   expired: boolean;
   jobPostedOn: Date;
   postedBy: mongoose.Schema.Types.ObjectId;
+  embedding?: number[];
 }
 
 const jobSchema = new Schema<IJob>({
@@ -72,6 +73,10 @@ const jobSchema = new Schema<IJob>({
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
     required: true,
+  },
+  embedding: {
+    type: [Number],
+    select: false,
   },
 });
 

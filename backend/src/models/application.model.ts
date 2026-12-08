@@ -21,6 +21,13 @@ export interface IApplication extends Document {
     role: 'Employer';
   };
   status: 'Pending' | 'Accepted' | 'Rejected';
+  parsedProfile?: {
+    skills: string[];
+    experience: { company: string; role: string; duration: string }[];
+    education: { degree: string; institution: string; year: string }[];
+  };
+  resumeText?: string;
+  embedding?: number[];
 }
 
 const applicationSchema = new Schema<IApplication>({
@@ -90,6 +97,20 @@ const applicationSchema = new Schema<IApplication>({
     type: String,
     enum: ['Pending', 'Accepted', 'Rejected'],
     default: 'Pending',
+  },
+  parsedProfile: {
+    skills: { type: [String], default: undefined },
+    experience: { type: [{ company: String, role: String, duration: String }], default: undefined },
+    education: { type: [{ degree: String, institution: String, year: String }], default: undefined },
+  },
+  resumeText: {
+    type: String,
+    select: false,
+    maxlength: 12000,
+  },
+  embedding: {
+    type: [Number],
+    select: false,
   },
 });
 

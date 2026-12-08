@@ -7,11 +7,16 @@ import ErrorHandler from '../../middlewares/error';
 import { v2 as cloudinary } from 'cloudinary';
 import { notifyEmployer } from '../sseController';
 import { sendJobStatusEmail } from '../../services/email.service';
+import fs from 'fs';
 
 jest.mock('../../models/application.model');
 jest.mock('../../models/job.model');
 jest.mock('../../models/user.model');
 jest.mock('cloudinary');
+jest.mock('fs', () => {
+  const actualFs = jest.requireActual('fs');
+  return { ...actualFs, promises: { ...actualFs.promises, readFile: jest.fn() } };
+});
 jest.mock('../sseController');
 jest.mock('../../services/email.service');
 
@@ -50,6 +55,7 @@ describe('Application Controller', () => {
     jest.clearAllMocks();
     (notifyEmployer as jest.Mock).mockReturnValue(undefined);
     (sendJobStatusEmail as jest.Mock).mockResolvedValue(undefined);
+    (fs.promises.readFile as jest.Mock).mockResolvedValue(Buffer.from('resume pdf'));
   });
 
   describe('postApplication', () => {
