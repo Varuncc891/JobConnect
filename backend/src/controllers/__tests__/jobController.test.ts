@@ -279,6 +279,17 @@ describe('Job Controller', () => {
       expect(mockNext).toHaveBeenCalledWith(expect.any(ErrorHandler));
     });
 
+    test('should return 403 if employer does not own job', async () => {
+      mockReq.user = { role: 'Employer', _id: 'employer123' };
+      mockReq.params = { id: 'job123' };
+      (Job.findById as jest.Mock).mockResolvedValue({ postedBy: 'otherEmployer' });
+
+      await updateJob(mockReq as Request, mockRes as Response, mockNext as NextFunction);
+
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+      expect(Job.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+
     test.skip('should update job and clear cache', async () => {
       mockReq.user = { role: 'Employer' };
       mockReq.params = { id: 'job123' };
@@ -336,6 +347,17 @@ describe('Job Controller', () => {
       );
 
       expect(mockNext).toHaveBeenCalledWith(expect.any(ErrorHandler));
+    });
+
+    test('should return 403 if employer does not own job', async () => {
+      mockReq.user = { role: 'Employer', _id: 'employer123' };
+      mockReq.params = { id: 'job123' };
+      (Job.findById as jest.Mock).mockResolvedValue({ postedBy: 'otherEmployer' });
+
+      await deleteJob(mockReq as Request, mockRes as Response, mockNext as NextFunction);
+
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+      expect(mockNext.mock.calls[0][0].message).toContain('not authorized');
     });
 
     test.skip('should delete job and clear cache', async () => {

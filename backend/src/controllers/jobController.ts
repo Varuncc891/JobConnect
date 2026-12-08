@@ -163,6 +163,10 @@ export const updateJob = catchAsyncErrors(
       return next(new ErrorHandler("OOPS! Job not found.", 404));
     }
 
+    if (job.postedBy.toString() !== req.user._id.toString()) {
+      return next(new ErrorHandler("You are not authorized to update this job.", 403));
+    }
+
     job = await Job.findByIdAndUpdate(id, req.body, {
       new: true,
       runValidators: true,
@@ -191,6 +195,10 @@ export const deleteJob = catchAsyncErrors(
 
     if (!job) {
       return next(new ErrorHandler("OOPS! Job not found.", 404));
+    }
+
+    if (job.postedBy.toString() !== req.user._id.toString()) {
+      return next(new ErrorHandler("You are not authorized to delete this job.", 403));
     }
 
     await job.deleteOne();
