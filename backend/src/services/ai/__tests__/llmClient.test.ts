@@ -49,13 +49,23 @@ describe('Gemini client', () => {
     expect(mockPost).toHaveBeenCalledTimes(1);
   });
 
-  test('does not retry a failed request through another provider', async () => {
-    mockPost.mockRejectedValue({ isAxiosError: true, response: { status: 429 } });
+  test('retries transient provider errors without switching providers', async () => {
+    mockPost.mockRejectedValueOnce({ isAxiosError: true, response: { status: 429 } })
+      .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'hello' } }] } });
 
-    await expect(chat([{ role: 'user', content: 'hello' }])).rejects.toMatchObject({
-      response: { status: 429 },
-    });
-    expect(mockPost).toHaveBeenCalledTimes(1);
+    await expect(chat([{ role: 'user', content: 'hello' }])).resolves.toBe('hello');
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
+  test('falls back to a non-streamed completion after repeated pre-token stream failures', async () => {
+    mockPost.mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'Grounded answer' } }] } });
+    const tokens: string[] = [];
+    for await (const token of chatStream([{ role: 'user', content: 'question' }])) tokens.push(token);
+    expect(tokens).toEqual(['Grounded answer']);
+    expect(mockPost).toHaveBeenCalledTimes(4);
   });
 
   test('requires Gemini configuration and AI to be enabled', async () => {

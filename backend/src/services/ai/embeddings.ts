@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { retryProviderCall } from './retry';
 
 const TIMEOUT_MS = 20_000;
 const MAX_INPUT_LENGTH = 8_000;
@@ -24,17 +25,9 @@ export const embed = async (text: string): Promise<number[]> => {
   }
 
   const dimensions = getDimensions();
-  const response = await axios.post(`${baseUrl}/embeddings`, {
-    model,
-    input: text.slice(0, MAX_INPUT_LENGTH),
-    dimensions,
-  }, {
-    timeout: TIMEOUT_MS,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-  });
+  const response = await retryProviderCall(() => axios.post(`${baseUrl}/embeddings`, {
+    model, input: text.slice(0, MAX_INPUT_LENGTH), dimensions,
+  }, { timeout: TIMEOUT_MS, headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' } }));
 
   const vector = response.data?.data?.[0]?.embedding;
   if (!Array.isArray(vector) || vector.some((value: unknown) => typeof value !== 'number' || !Number.isFinite(value))) {

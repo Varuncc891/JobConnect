@@ -40,6 +40,13 @@ describe('Embedding client', () => {
     expect(mockPost.mock.calls[0][1].input).toHaveLength(8_000);
   });
 
+  test('retries rate limited provider requests before succeeding', async () => {
+    mockPost.mockRejectedValueOnce({ response: { status: 429 } })
+      .mockResolvedValueOnce({ data: { data: [{ embedding: [0.1, 0.2, 0.3] }] } });
+    await expect(embed('profile')).resolves.toEqual([0.1, 0.2, 0.3]);
+    expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+
   test('throws a clear error when vector dimensions differ', async () => {
     mockPost.mockResolvedValue({ data: { data: [{ embedding: [0.1] }] } });
     await expect(embed('profile')).rejects.toThrow('Embedding dimension mismatch: expected 3, received 1.');

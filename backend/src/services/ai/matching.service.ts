@@ -60,8 +60,8 @@ export const rankApplicants = async (jobId: string): Promise<RankedApplicant[]> 
           path: 'embedding',
           queryVector: job.embedding,
           filter: { jobId: new Types.ObjectId(jobId) },
-          numCandidates: 100,
-          limit: 20,
+          numCandidates: 200,
+          limit: 100,
         },
       },
       { $addFields: { vectorScore: { $meta: 'vectorSearchScore' } } },
@@ -80,6 +80,6 @@ export const rankApplicants = async (jobId: string): Promise<RankedApplicant[]> 
       cosineSimilarity(job.embedding as number[], application.embedding as number[]),
     ))
     .sort((left, right) => right.matchScore - left.matchScore)
-    .slice(0, 20);
+    .slice(0, 100);
 };
 

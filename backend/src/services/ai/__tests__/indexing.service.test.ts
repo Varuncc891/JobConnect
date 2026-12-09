@@ -7,6 +7,7 @@ import {
   buildJobEmbeddingText,
   indexApplicationProfile,
   indexApplicationResume,
+  indexApplicationResumeWithFallback,
   indexJobEmbedding,
 } from '../indexing.service';
 
@@ -61,6 +62,16 @@ describe('AI indexing service', () => {
     await indexApplicationProfile('app2', { skills: [], experience: [], education: [] }, 'x'.repeat(13_000));
     const update = (Application.findByIdAndUpdate as jest.Mock).mock.calls[0][1];
     expect(update.resumeText).toHaveLength(12_000);
+  });
+
+  test('indexes name and cover letter when PDF extraction fails', async () => {
+    mockPdf.mockRejectedValueOnce(new Error('bad XRef entry'));
+    await indexApplicationResumeWithFallback('app-fallback', Buffer.from('invalid pdf'), {
+      name: 'Fallback Candidate', coverLetter: 'Experienced in distributed systems',
+    });
+    expect(mockParseResume).not.toHaveBeenCalled();
+    expect(mockEmbed).toHaveBeenCalledWith(expect.stringContaining('Applicant: Fallback Candidate'));
+    expect(mockEmbed).toHaveBeenCalledWith(expect.stringContaining('Experienced in distributed systems'));
   });
 
   test('builds and persists the requested job embedding text', async () => {

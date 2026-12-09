@@ -40,22 +40,29 @@ export const indexApplicationProfile = async (
 };
 
 export const indexApplicationResume = async (applicationId: string, resumeBuffer: Buffer): Promise<void> => {
+  return indexApplicationResumeWithFallback(applicationId, resumeBuffer);
+};
+
+export const indexApplicationResumeWithFallback = async (
+  applicationId: string,
+  resumeBuffer: Buffer,
+  fallback: { name?: string; coverLetter?: string; fields?: string } = {},
+): Promise<void> => {
   if (!isAiEnabled()) return;
 
-  const { text } = await pdf(resumeBuffer);
-  const resumeText = text.slice(0, 12_000);
-  const parsed = await new ResumeParserService().parseResume(
-    resumeBuffer,
-    resumeBuffer,
-    'resume.pdf',
-    'application/pdf',
-  );
+  let resumeText = '';
+  let profile: Pick<ParsedResume, 'skills' | 'experience' | 'education'> = { skills: [], experience: [], education: [] };
+  try {
+    const extracted = await pdf(resumeBuffer);
+    resumeText = extracted.text.slice(0, 12_000);
+    const parsed = await new ResumeParserService().parseResume(resumeBuffer, resumeBuffer, 'resume.pdf', 'application/pdf');
+    profile = { skills: parsed.skills || [], experience: parsed.experience || [], education: parsed.education || [] };
+  } catch (error) {
+    console.warn(`Resume extraction failed for application ${applicationId}; indexing available application fields instead:`, error);
+  }
 
-  await indexApplicationProfile(applicationId, {
-    skills: parsed.skills,
-    experience: parsed.experience,
-    education: parsed.education,
-  }, resumeText);
+  const fallbackText = [fallback.name && `Applicant: ${fallback.name}`, fallback.fields, fallback.coverLetter && `Cover letter: ${fallback.coverLetter}`].filter(Boolean).join('\n');
+  await indexApplicationProfile(applicationId, profile, [resumeText, fallbackText].filter(Boolean).join('\n').slice(0, 12_000));
 };
 
 export const indexJobEmbedding = async (

@@ -56,8 +56,8 @@ describe('rankApplicants', () => {
     expect(pipeline[0].$vectorSearch).toMatchObject({
       index: 'application_embedding_index',
       path: 'embedding',
-      numCandidates: 100,
-      limit: 20,
+      numCandidates: 200,
+      limit: 100,
     });
     expect(pipeline[0].$vectorSearch.filter.jobId.toString()).toBe('507f1f77bcf86cd799439011');
     expect(ranked[0].matchScore).toBe(82);

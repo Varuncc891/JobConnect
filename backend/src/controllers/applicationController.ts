@@ -8,7 +8,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { notifyEmployer } from './sseController';
 import { sendJobStatusEmail } from '../services/email.service';
 import fs from 'fs';
-import { indexApplicationResume } from '../services/ai/indexing.service';
+import { indexApplicationResumeWithFallback } from '../services/ai/indexing.service';
 
 export const postApplication = catchAsyncErrors(
   async (req: any, res: Response, next: NextFunction) => {
@@ -118,7 +118,11 @@ export const postApplication = catchAsyncErrors(
       });
 
       if (resumeBuffer) {
-        void indexApplicationResume(application._id.toString(), resumeBuffer)
+        void indexApplicationResumeWithFallback(application._id.toString(), resumeBuffer, {
+          name,
+          coverLetter,
+          fields: `Email: ${email}\nPhone: ${phone}\nAddress: ${address}`,
+        })
           .catch((error) => console.error('AI resume indexing failed:', error));
       }
     } catch (error: any) {

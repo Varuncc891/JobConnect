@@ -1,5 +1,6 @@
 import axios, { AxiosResponse } from 'axios';
 import { StringDecoder } from 'string_decoder';
+import { isTransientProviderError, retryProviderCall } from './retry';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -51,7 +52,7 @@ const requestChat = async (
   if (options.temperature !== undefined) body.temperature = options.temperature;
   if (options.json) body.response_format = { type: 'json_object' };
 
-  return axios.post(`${provider.baseUrl}/chat/completions`, body, {
+  const request = () => axios.post(`${provider.baseUrl}/chat/completions`, body, {
     timeout: TIMEOUT_MS,
     responseType: stream ? 'stream' : 'json',
     headers: {
@@ -59,6 +60,7 @@ const requestChat = async (
       'Content-Type': 'application/json',
     },
   });
+  return stream ? request() : retryProviderCall(request);
 };
 
 export const chat = async (messages: ChatMessage[], options: ChatOptions = {}): Promise<string> => {
@@ -79,21 +81,34 @@ const parseSseLine = (line: string): string | undefined => {
 };
 
 export async function* chatStream(messages: ChatMessage[]): AsyncGenerator<string> {
-  const response = await requestChat(getProvider(), messages, {}, true);
-  const decoder = new StringDecoder('utf8');
-  let pending = '';
-
-  for await (const chunk of response.data as AsyncIterable<Buffer | string>) {
-    pending += typeof chunk === 'string' ? chunk : decoder.write(chunk);
-    const lines = pending.split(/\r?\n/);
-    pending = lines.pop() || '';
-    for (const line of lines) {
-      const token = parseSseLine(line);
-      if (token !== undefined) yield token;
+  for (let attempt = 0; ; attempt++) {
+    let emitted = false;
+    try {
+      const response = await requestChat(getProvider(), messages, {}, true);
+      const decoder = new StringDecoder('utf8');
+      let pending = '';
+      for await (const chunk of response.data as AsyncIterable<Buffer | string>) {
+        pending += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+        const lines = pending.split(/\r?\n/);
+        pending = lines.pop() || '';
+        for (const line of lines) {
+          const token = parseSseLine(line);
+          if (token !== undefined) { emitted = true; yield token; }
+        }
+      }
+      pending += decoder.end();
+      const finalToken = parseSseLine(pending);
+      if (finalToken !== undefined) yield finalToken;
+      return;
+    } catch (error) {
+      if (emitted || !isTransientProviderError(error)) throw error;
+      if (attempt >= 2) {
+        const answer = await chat(messages);
+        yield answer;
+        return;
+      }
+      const ceiling = Math.min(2_000, 250 * (2 ** attempt));
+      await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * (ceiling + 1))));
     }
   }
-
-  pending += decoder.end();
-  const finalToken = parseSseLine(pending);
-  if (finalToken !== undefined) yield finalToken;
 }
