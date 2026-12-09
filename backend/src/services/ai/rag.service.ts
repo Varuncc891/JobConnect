@@ -7,7 +7,7 @@ import { cosineSimilarity } from './matching.service';
 export interface ApplicantSource {
   applicationId: string;
   name: string;
-  score: number;
+  score?: number;
 }
 
 interface RetrievedApplicant {
@@ -15,6 +15,7 @@ interface RetrievedApplicant {
   name: string;
   parsedProfile?: unknown;
   resumeText?: string;
+  coverLetter?: string;
   embedding?: number[];
   vectorScore?: number;
 }
@@ -53,20 +54,43 @@ const retrieveApplicants = async (jobId: string, queryVector: number[]): Promise
     .slice(0, 5);
 };
 
+const retrieveRecentApplicants = async (jobId: string): Promise<RetrievedApplicant[]> => {
+  const applications = await Application.find({ jobId })
+    .select('+resumeText')
+    .sort({ createdAt: -1 })
+    .limit(5);
+  return applications.map((application: any) => ({
+    _id: application._id,
+    name: application.name,
+    parsedProfile: application.parsedProfile,
+    resumeText: application.resumeText,
+    coverLetter: application.coverLetter,
+  }));
+};
+
 const escapeDelimiters = (value: string): string => value.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export const prepareApplicantAnswer = async (jobId: string, question: string): Promise<PreparedApplicantAnswer> => {
-  const queryVector = await embed(question);
-  const applicants = await retrieveApplicants(jobId, queryVector);
-  const sources = applicants.map((applicant) => ({
+  let applicants: RetrievedApplicant[];
+  let vectorScoresAvailable = true;
+  try {
+    const queryVector = await embed(question);
+    applicants = await retrieveApplicants(jobId, queryVector);
+  } catch (error) {
+    console.warn('Applicant query embedding/retrieval failed; falling back to recent applications:', error);
+    applicants = await retrieveRecentApplicants(jobId);
+    vectorScoresAvailable = false;
+  }
+  const sources: ApplicantSource[] = applicants.map((applicant) => ({
     applicationId: applicant._id.toString(),
     name: applicant.name,
-    score: Math.round((applicant.vectorScore || 0) * 100) / 100,
+    ...(vectorScoresAvailable ? { score: Math.round((applicant.vectorScore || 0) * 100) / 100 } : {}),
   }));
   const context = applicants.map((applicant) => {
     const profile = escapeDelimiters(JSON.stringify(applicant.parsedProfile || {}));
     const resumeText = escapeDelimiters((applicant.resumeText || '').slice(0, 1_500));
-    return `<applicant_data id="${escapeDelimiters(applicant._id.toString())}" name="${escapeDelimiters(applicant.name)}">\nProfile: ${profile}\nResume: ${resumeText}\n</applicant_data>`;
+    const coverLetter = escapeDelimiters((applicant.coverLetter || '').slice(0, 1_000));
+    return `<applicant_data id="${escapeDelimiters(applicant._id.toString())}" name="${escapeDelimiters(applicant.name)}">\nProfile: ${profile}\nResume: ${resumeText}\nCover letter: ${coverLetter}\n</applicant_data>`;
   }).join('\n');
 
   return {

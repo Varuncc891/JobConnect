@@ -60,5 +60,25 @@ describe('Applicant RAG service', () => {
     expect(vectorStage.filter.jobId.toString()).toBe('507f1f77bcf86cd799439011');
     expect(prepared.sources).toEqual([{ applicationId: 'app1', name: 'Alex', score: 0.73 }]);
   });
+
+  test('falls back to recent applications when query embedding fails', async () => {
+    (embed as jest.Mock).mockRejectedValueOnce(new Error('provider timeout'));
+    const candidates = [{
+      _id: 'app-fallback', name: 'Synthetic Candidate', parsedProfile: { skills: ['Python'] },
+      resumeText: 'Data analysis', coverLetter: 'Python and reporting experience',
+    }];
+    const query = { select: jest.fn(), sort: jest.fn(), limit: jest.fn().mockResolvedValue(candidates) };
+    query.select.mockReturnValue(query);
+    query.sort.mockReturnValue(query);
+    (Application.find as jest.Mock).mockReturnValue(query);
+
+    const prepared = await prepareApplicantAnswer('job1', 'Who has Python experience?');
+
+    expect(Application.find).toHaveBeenCalledWith({ jobId: 'job1' });
+    expect(query.sort).toHaveBeenCalledWith({ createdAt: -1 });
+    expect(query.limit).toHaveBeenCalledWith(5);
+    expect(prepared.messages[1].content).toContain('Python and reporting experience');
+    expect(prepared.sources).toEqual([{ applicationId: 'app-fallback', name: 'Synthetic Candidate' }]);
+  });
 });
 

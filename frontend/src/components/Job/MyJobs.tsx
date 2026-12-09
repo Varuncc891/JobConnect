@@ -20,7 +20,7 @@ interface RankedApplicant {
 interface ApplicantSource {
   applicationId: string;
   name: string;
-  score: number;
+  score?: number;
 }
 
 const MyJobs = () => {
@@ -266,7 +266,7 @@ const MyJobs = () => {
             </form>
             {askError && <div role="alert" style={{ color: "#b91c1c", marginTop: "0.75rem" }}><p>{askError}</p><button type="button" disabled={askLoading} onClick={() => void handleAskApplicants()} style={{ marginTop: "0.4rem" }}>Retry answer</button></div>}
             {answer && <div aria-live="polite" style={{ background: "white", padding: "1rem", borderRadius: "0.375rem", marginTop: "0.75rem", whiteSpace: "pre-wrap" }}>{answer}</div>}
-            {answerSources.length > 0 && <div style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}><strong>Sources:</strong> {answerSources.map((source) => `${source.name} (${Math.round(source.score * 100)}%)`).join(", ")}</div>}
+            {answerSources.length > 0 && <div style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}><strong>Sources:</strong> {answerSources.map((source) => `${source.name}${source.score === undefined ? "" : ` (${Math.round(source.score * 100)}%)`}`).join(", ")}</div>}
           </section>
           {applications.length === 0 && rankedApplicants.length === 0 ? (
             <div style={{ textAlign: "center", padding: "3rem", backgroundColor: "#f9fafb", borderRadius: "0.5rem" }}>
