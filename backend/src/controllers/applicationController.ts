@@ -30,14 +30,12 @@ export const postApplication = catchAsyncErrors(
     }
 
     try {
-      let resumeBuffer: Buffer | undefined;
-      if (resume.mimetype === 'application/pdf') {
-        try {
-          resumeBuffer = await fs.promises.readFile(resume.tempFilePath);
-        } catch (error) {
+      const resumeBufferPromise: Promise<Buffer | undefined> = resume.mimetype === 'application/pdf'
+        ? fs.promises.readFile(resume.tempFilePath).catch((error) => {
           console.error('AI resume indexing skipped because the uploaded PDF could not be read:', error);
-        }
-      }
+          return undefined;
+        })
+        : Promise.resolve(undefined);
 
       const cloudinaryResponse = await cloudinary.uploader.upload(resume.tempFilePath, {
         resource_type: "auto",
@@ -117,14 +115,14 @@ export const postApplication = catchAsyncErrors(
         application,
       });
 
-      if (resumeBuffer) {
-        void indexApplicationResumeWithFallback(application._id.toString(), resumeBuffer, {
+      void resumeBufferPromise.then((resumeBuffer) => {
+        if (!resumeBuffer) return;
+        return indexApplicationResumeWithFallback(application._id.toString(), resumeBuffer, {
           name,
           coverLetter,
           fields: `Email: ${email}\nPhone: ${phone}\nAddress: ${address}`,
-        })
-          .catch((error) => console.error('AI resume indexing failed:', error));
-      }
+        });
+      }).catch((error) => console.error('AI resume indexing failed:', error));
     } catch (error: any) {
       if (error.message && error.message.includes("api_key")) {
         return next(new ErrorHandler("File upload service configuration error", 500));
