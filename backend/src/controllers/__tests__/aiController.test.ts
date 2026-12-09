@@ -95,7 +95,10 @@ describe('AI controller', () => {
 
     await askAboutApplicants(req as Request, res as Response, next as NextFunction);
 
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'provider unavailable' }));
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'Applicant AI is temporarily unavailable. Please try again shortly.',
+      statusCode: 503,
+    }));
     expect(setHeader).not.toHaveBeenCalled();
   });
 });

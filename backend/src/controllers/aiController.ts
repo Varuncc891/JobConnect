@@ -70,7 +70,8 @@ export const askAboutApplicants = catchAsyncErrors(
       try {
         firstToken = await iterator.next();
       } catch (error) {
-        return next(error);
+        console.error('Applicant answer stream failed before the first token:', error);
+        return next(new ErrorHandler('Applicant AI is temporarily unavailable. Please try again shortly.', 503));
       }
 
       res.status(200);
@@ -92,7 +93,8 @@ export const askAboutApplicants = catchAsyncErrors(
         res.end();
       }
     } catch (error) {
-      return next(error);
+      console.error('Applicant answer preparation failed before streaming:', error);
+      return next(new ErrorHandler('Applicant AI is temporarily unavailable. Please try again shortly.', 503));
     }
   },
 );
